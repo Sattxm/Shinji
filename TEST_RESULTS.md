@@ -62,7 +62,7 @@ start, a 20 s clip (cancellation), and random bytes (corrupt).
   cas, tmix, mpdecimate, scdet; rife-ncnn-vulkan.exe and realesrgan-ncnn-vulkan.exe import only KERNEL32, OLEAUT32,
   msvcrt, ole32 and the driver's vulkan-1.dll. The first AI build imported libgomp-1.dll (would fail on every PC): caught
   by the static check, fixed (static OpenMP), and the build script now refuses any foreign DLL.
-- Workflows: `actionlint` passes on all four workflow files. They have not run yet (no GitHub repository connected).
+- Workflows: `actionlint` passes on all workflow files; they now run on GitHub (see the Windows section below).
 
 ### Defect found by the suite
 
@@ -75,9 +75,32 @@ float output). Fixed in `FilterGraph.ColorToBt709` by normalising to `yuv420p`; 
 60 fps clip: 12 of 12 checks passed (structure, fast start, H.264 High@4.2, 1080×1920, yuv420p, BT.709, 60 fps measured,
 CFR, AAC-LC 48 kHz stereo, duration 6 s, clean decode). Wall time 11.9 s on 4 vCPU (x264 `slow`).
 
+## Windows (GitHub Actions, windows-2025, no graphics card), build 9, 2026-11-30
+
+Run by `.github/workflows/windows-build.yml` on the packages that are published (Releases page, `test-build-9`).
+
+| Check | Result |
+|---|---|
+| Portable zip (`Shinji-portable-win-x64.zip`) extracted into a fresh folder, `Shinji.exe` started from there (`tools/ci/verify-install.ps1 -Portable`) | **Passed**: engine started (libobs 32.2.2, obs_x264), instant replay saved (10 s), recording (6 s), screenshot; every file decodes, has the expected length and shows the screen (a full-screen magenta window with a moving square: black or frozen captures fail); app-local Visual C++ runtime present |
+| Installer (`Shinji-Setup.exe`) installed silently, installed Shinji started the same way | **Passed** (22 of 22 checks, same as above plus Start menu shortcut and Apps & features entry) |
+| Bundled tools started from the package (FFmpeg encoders/filters, test encode, RIFE, Real-ESRGAN load) | **Passed** |
+| Quality Engine tests against the bundled FFmpeg 9.1 / RIFE / Real-ESRGAN | **94 of 99 passed**. Failing: RIFE (2) and Real-ESRGAN (1) on Mesa's software Vulkan driver (crash / "invalid gpu device": need a real graphics card), HDR 10-bit detection with FFmpeg 9.1's ffprobe, the benchmark's lossless reference |
+| App tests (`tests/Shinji.Tests`, classes a build machine can run) | 1137 of 1144 (build 7); 5 inherited Kairos tests about logo colours and the removed filters page |
+| Page screenshots (`--render`, development build) | **Passed** (status, studio, production, checker, clips, capture, general, quality; English and Arabic) |
+| Recording self-tests (development build) | Did not complete: `--selftest-host` reports obs-nvenc not loading (no NVIDIA driver) and the script stopped after it; not investigated |
+
+Found and fixed by these runs: TikTok exports were refused by validation with FFmpeg 9.1 (colour tags taken from frames;
+fixed with `setparams`), the bundle check's test encode, a broken update-notes link with no release feed, Real-ESRGAN's
+SSH submodules, and design-system/language test violations in the new pages.
+
+On a Windows 11 PC with Smart App Control, the installer stopped with "Error 4551: An Application Control policy has
+blocked this file" (Inno Setup runs its unsigned setup engine from %TEMP%). The portable zip runs nothing from %TEMP%;
+Smart App Control may still block unsigned `Shinji.exe` itself: only code signing fixes that with it on.
+
 ## Requires manual verification on Windows (not passed, not failed)
 
-Recording (game/window/display capture, DirectX/Vulkan/OpenGL games), hardware encoding and fallback, replay saving
-and buffering, separate audio tracks, hotkeys, screenshots, recording recovery, multi-monitor movement, every WPF page
-and the new Shinji UI (theme presets, wallpaper, icons), high-DPI scaling, Arabic layout, installer install/uninstall,
-offline operation of a packaged build, captions download.
+Game and window capture in real games (DirectX/Vulkan/OpenGL), hardware encoders (NVENC, AMF, Quick Sync) and their
+fallback, RIFE and Real-ESRGAN on a real graphics card, separate audio tracks with real devices, hotkeys pressed by a
+user, recording recovery, multiple monitors, webcam, high-DPI scaling, uninstall, captions download, Smart App Control
+(unsigned builds). Display capture, replay, recording and screenshots of the packaged app were verified above on a
+machine without a graphics card.

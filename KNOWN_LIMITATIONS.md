@@ -16,22 +16,20 @@ The development environment was a Linux container without GPU or Windows; Wine 9
 | Kairos's own test suite (`tests/Shinji.Tests`, Windows-only) | **Not run.** Some tests will need updating for Shinji's changes: update URLs (empty release feed), theme colours (new seeds), removed game-filter fixture DLL |
 | Captions download | Points at the upstream release asset with its pinned SHA-256; not exercised |
 
-## The complete Windows installer is made on a Windows build machine
+## Windows packages and signing
 
-Everything Shinji bundles is either built here from pinned sources (FFmpeg, RIFE, Real-ESRGAN and their models) or
-downloaded with a pinned SHA-256 by the build machine (OBS 32.2.2's signed libobs, Microsoft's VC++ runtime). The
-development environment could not reach OBS's or Microsoft's downloads and cannot run Windows programs (Ubuntu's Wine 9.0
-ships without its preloader; with one built from the Wine 9.0 source it still aborts in ntdll), so **the installer and
-the portable zip are produced and tested by `.github/workflows/windows-build.yml` on GitHub's Windows machines**: every
-bundled executable is started, the Quality Engine's suite runs against the bundled FFmpeg/RIFE/Real-ESRGAN (real AI
-inference on a software Vulkan driver), the app's pages are rendered to screenshots, then the installer is built. That
-needs a GitHub repository for Shinji (none is connected yet). Locally, the Windows binaries were checked statically
-(imports, compiled-in encoders and filters) but never run.
+The Windows packages are built and checked on GitHub's Windows machines (`windows-build.yml`; TEST_RESULTS.md, Windows
+section) and published on the Releases page only when the installer and the portable zip both start and record there.
+They are **not code-signed**: SmartScreen warns once ("More info", "Run anyway"), and on a PC with **Smart App Control**
+Windows blocks the installer (error 4551: Inno Setup runs its setup engine from %TEMP%) and may block the unsigned
+`Shinji.exe` too. The portable zip avoids the %TEMP% step. Fixing Smart App Control without turning it off needs a
+code-signing certificate in the owner's name (SignPath Foundation, which release.yml supports, Microsoft Artifact
+Signing or a CA certificate); none exists yet.
 
 ## Not built yet (planned, see DEVELOPMENT_PROGRESS.md)
 
-- The spec's nine-page navigation. The app still has Kairos's pages; **TikTok Studio, Enhance, Production and Quality
-  Checker pages do not exist in the window yet**. The engine behind them exists (SQE + `shinji-sqe` CLI).
+- The spec's nine-page navigation (Home/Capture split, Enhance page). TikTok Studio, Production and Quality Checker are
+  in the window; the rest of the navigation is still Kairos's.
 - First-run hardware wizard (spec §37), startup brand reveal (§22), performance modes (§73).
 - Balanced (optical-flow) and High Quality (RIFE-assisted, shutter-weighted)
   motion blur, Render AI Preview and its cache (§50–§54). **Built:** Fast motion blur (real frames blended with weighting
