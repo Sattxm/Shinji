@@ -55,7 +55,8 @@ start, a 20 s clip (cancellation), and random bytes (corrupt).
 - Real-ESRGAN (real inference, realesrgan-ncnn-vulkan built from source, lavapipe): a 2 s 160×90 clip upscaled to 320×180,
   all 60 frames across two streamed chunks, export valid; Turbo refused with upscaling; model/scale choice per quality and
   content (6 cases); a missing model is reported, never substituted; a missing Vulkan driver gives a plain message.
-- Suite total: **91 passed, 0 failed, 0 skipped** with both AI runtimes.
+- Suite total after this session's later work (Production/Checker engine, benchmarks, retention, grading looks):
+  **99 passed, 0 failed, 0 skipped** with both AI runtimes (6 of them real RIFE / Real-ESRGAN inference).
 - Windows binaries (static checks only, not run): ffmpeg.exe/ffprobe.exe import only Windows system DLLs and contain
   libx264, libx265, libsvtav1, h264/hevc/av1_nvenc, h264/hevc_amf, h264/hevc_qsv, h264_mf, zscale, libvmaf, tonemap,
   cas, tmix, mpdecimate, scdet; rife-ncnn-vulkan.exe and realesrgan-ncnn-vulkan.exe import only KERNEL32, OLEAUT32,

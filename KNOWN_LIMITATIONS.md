@@ -41,7 +41,8 @@ needs a GitHub repository for Shinji (none is connected yet). Locally, the Windo
   Shinji says so in plain words. The RIFE runtime needs image sequences: a temporary PNG folder beside the output (roughly 1–3 MB per
   1080p frame, input + output), deleted after each job. Interpolation is only offered when the runtime is found.
 - Live colour grading in the editor with preview/export parity (§48); SQE supports export-side `eq` and `.cube` LUTs only.
-- Game-specific quality profiles (§64) and gaming grading presets (§49).
+- Game-specific quality profiles (§64) influencing recommendations. **Built:** 24 grading looks (§49, GRADING_PRESETS.md)
+  with exact values, offered in TikTok Studio; they are starting values, **not tuned on real gameplay footage**.
 - Benchmark and retention pages in the window (§69, §70): the engine and `shinji-sqe bench` / `retention` exist; the
   window shows comparisons in the Quality Checker but has no benchmark/retention page yet.
 - Self-update feed for Shinji (`AppInfo.ReleaseRepository` is empty, so updates are off).

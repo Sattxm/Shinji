@@ -88,14 +88,25 @@ public static class FilterGraph
         }
     }
 
-    /// <summary>eq for the adjustments, then the LUT mixed in by its intensity.</summary>
+    /// <summary>
+    /// The look, in a fixed order (the editor previews the same order): white balance, tone curve (shadow lift, highlight
+    /// roll), eq, vibrance, split toning, LUT, vignette; then the whole look mixed with the original by its intensity.
+    /// </summary>
     public static string? Grade(ColorGrade? g)
     {
         if (g is null || g.IsIdentity)
             return null;
         var parts = new List<string>();
+        if (g.TemperatureK != 6500)
+            parts.Add($"colortemperature=temperature={F(g.TemperatureK)}:mix=1:pl=1");
+        if (g.ShadowLift > 0 || g.HighlightRoll > 0)
+            parts.Add($"curves=all='0/{F(g.ShadowLift)} 0.5/0.5 1/{F(1 - g.HighlightRoll)}'");
         if (g.Brightness != 0 || g.Contrast != 1 || g.Saturation != 1 || g.Gamma != 1)
             parts.Add($"eq=brightness={F(g.Brightness)}:contrast={F(g.Contrast)}:saturation={F(g.Saturation)}:gamma={F(g.Gamma)}");
+        if (g.Vibrance != 0)
+            parts.Add($"vibrance=intensity={F(g.Vibrance)}");
+        if (g.ShadowR != 0 || g.ShadowG != 0 || g.ShadowB != 0 || g.HighlightR != 0 || g.HighlightG != 0 || g.HighlightB != 0)
+            parts.Add($"colorbalance=rs={F(g.ShadowR)}:gs={F(g.ShadowG)}:bs={F(g.ShadowB)}:rh={F(g.HighlightR)}:gh={F(g.HighlightG)}:bh={F(g.HighlightB)}");
         if (g.LutPath != null)
         {
             string lut = EscapeFilterPath(g.LutPath);
@@ -103,7 +114,15 @@ public static class FilterGraph
                 ? $"lut3d=file='{lut}':interp=tetrahedral"
                 : $"split=2[glo][glu];[glu]lut3d=file='{lut}':interp=tetrahedral[gll];[glo][gll]blend=all_mode=normal:all_opacity={F(g.LutIntensity)}");
         }
-        return string.Join(',', parts);
+        if (g.Vignette > 0)
+            parts.Add($"vignette=angle={F(g.Vignette * Math.PI / 3)}");
+        if (parts.Count == 0)
+            return null;
+        string look = string.Join(',', parts);
+        // Intensity: the graded picture blended over the original (1 = the full look). The LUT's own split stays inside.
+        return g.Intensity >= 0.999 || parts.Any(p => p.Contains("split=", StringComparison.Ordinal))
+            ? look
+            : $"split=2[gro][grl];[grl]{look}[grg];[gro][grg]blend=all_mode=normal:all_opacity={F(g.Intensity)}";
     }
 
     /// <summary>A path inside a filter argument: FFmpeg's filter syntax treats \ : ' specially.</summary>

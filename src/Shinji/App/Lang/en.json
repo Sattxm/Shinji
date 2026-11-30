@@ -1299,5 +1299,8 @@
   "checker.comparing": "Comparing (aligning size and frame rate first)…",
   "checker.notMeasured": "not measured",
   "checker.compareLine": "{0} vs {1}: PSNR {2}, SSIM {3}, VMAF {4} ({5})",
-  "checker.metricsNote": "These numbers measure fidelity to the reference. They cannot judge creative grading or AI-added detail; look at the pictures too."
+  "checker.metricsNote": "These numbers measure fidelity to the reference. They cannot judge creative grading or AI-added detail; look at the pictures too.",
+  "studio.look": "Look",
+  "studio.lookNone": "None (colours as recorded)",
+  "studio.lookIntensity": "Intensity"
 }

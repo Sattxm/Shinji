@@ -418,3 +418,49 @@ public class BenchmarkTests(MediaFixture fx)
         Assert.Throws<SqeException>(() => log.Record("t1", new Bench.RetentionObservation { Checkpoint = Bench.RetentionCheckpoint.After24h, ObservedAt = up, ObservedQuality = 9 }));
     }
 }
+
+[Collection("media")]
+public class GradePresetTests(MediaFixture fx)
+{
+    [Fact]
+    public void Every_look_the_spec_names_exists_with_valid_values()
+    {
+        var names = Grading.GradePresets.All.Select(p => (p.Game, p.Name)).ToHashSet();
+        foreach (var (game, name) in new[] { ("Dead by Daylight", "Clean Visibility"), ("Dead by Daylight", "Cinematic Fog"), ("Dead by Daylight", "Dark Cinematic"),
+            ("Dead by Daylight", "Sharp Detail"), ("Dead by Daylight", "Natural Competitive"), ("Fortnite", "Vibrant Clean"), ("Fortnite", "Competitive"),
+            ("Fortnite", "Cinematic"), ("Fortnite", "High Detail"), ("Rocket League", "Crisp Arena"), ("Rocket League", "Clean Motion"), ("Rocket League", "Vibrant Arena"),
+            ("Call of Duty", "Clean Combat"), ("Call of Duty", "Cinematic"), ("Call of Duty", "Controlled Contrast"), ("Universal", "Natural Clean"),
+            ("Universal", "Soft Cinematic"), ("Universal", "High Contrast"), ("Universal", "Neutral Detail") })
+            Assert.Contains((game, name), names);
+        Assert.Equal(5, Grading.GradePresets.All.Count(p => p.Creative));
+        Assert.All(Grading.GradePresets.All, p => p.Grade.Validate());
+    }
+
+    [Fact]
+    public void Intensity_zero_is_the_original_picture()
+    {
+        var (grade, sharpen) = Grading.GradePresets.Find("dbd-clean-visibility")!.At(0);
+        Assert.True(grade.IsIdentity);
+        Assert.Equal(0, sharpen);
+        Assert.Null(FilterGraph.Grade(grade));
+    }
+
+    [Fact]
+    public async Task Every_look_renders_with_ffmpeg_and_changes_the_picture()
+    {
+        string plain = fx.OutPath("look-plain.png");
+        await Tooling.ToolRunner.RunAsync(fx.Tools.FFmpeg, ["-hide_banner", "-v", "error", "-y", "-i", fx.Landscape60, "-frames:v", "1", "-vf", "format=yuv420p", plain]);
+        foreach (var preset in Grading.GradePresets.All)
+        {
+            var (grade, sharpen) = preset.At(0.8);
+            string chain = FilterGraph.Grade(grade) ?? "null";
+            if (sharpen > 0) chain += $",cas=strength={sharpen.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+            string png = fx.OutPath($"look-{preset.Id}.png");
+            var r = await Tooling.ToolRunner.RunAsync(fx.Tools.FFmpeg, ["-hide_banner", "-v", "error", "-y", "-i", fx.Landscape60, "-frames:v", "1",
+                "-filter_complex", $"[0:v]{chain},format=yuv420p", png]);
+            Assert.True(r.Ok, $"{preset.Id}: {r.StdErrTail}");
+            var cmp = await Metrics.QualityMetrics.CompareAsync(plain, png, measureUniqueFps: false);
+            Assert.True(cmp.Psnr.Value is { } p && !double.IsPositiveInfinity(p), $"{preset.Id} did not change the picture");
+        }
+    }
+}

@@ -58,7 +58,10 @@ Kairos already has a library, player, Simple and Advanced editors, 9:16, caption
       tools, screenshots, installer, portable zip with VC++ runtime. **Not run yet: needs a GitHub repository.**
 - [ ] GPU selection UI, VRAM display; supersampling evaluation on real footage.
 - [ ] Balanced/High Quality blur (optical flow; RIFE-assisted shutter sampling).
-- [ ] Live grading engine with preview/export parity; gaming presets.
+- [x] Gaming grading looks (§49): 19 game/universal presets + 5 optional creative looks, documented values
+      (GRADING_PRESETS.md), vibrance, white balance, shadow lift/highlight roll, split toning, vignette, intensity;
+      offered in TikTok Studio; each verified to render. Not tuned on real gameplay yet.
+- [ ] Live grading in the editor with preview/export parity, scopes; saving/importing user looks.
 - [ ] Render AI Preview with dependency-aware cache.
 
 ## Milestone 5 — Advanced TikTok functionality: **partly in the engine**

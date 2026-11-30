@@ -116,6 +116,22 @@
                                     AutomationProperties.Name="{l:T studio.focus}"/>
                         </Grid>
 
+                        <TextBlock Style="{StaticResource Label}" Text="{l:T studio.look}" Margin="0,16,0,6"/>
+                        <ComboBox ItemsSource="{Binding LookOptions}" SelectedValuePath="Value" SelectedValue="{Binding Look}" DisplayMemberPath="Label"
+                                  AutomationProperties.Name="{l:T studio.look}"/>
+                        <StackPanel Visibility="{Binding HasLook, Converter={StaticResource Vis}}" Margin="0,8,0,0">
+                            <TextBlock Text="{Binding LookPurpose}" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" MinWidth="110"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource Label}" Text="{l:T studio.lookIntensity}" VerticalAlignment="Center"/>
+                                <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding LookIntensity}" SmallChange="0.05" LargeChange="0.1"
+                                        VerticalAlignment="Center" AutomationProperties.Name="{l:T studio.lookIntensity}"/>
+                            </Grid>
+                        </StackPanel>
+
                         <Expander Header="{l:T studio.advanced}" Margin="0,14,0,0" IsExpanded="False">
                             <StackPanel Margin="0,8,0,0">
                                 <TextBlock Style="{StaticResource Label}" Text="{l:T studio.size}" Margin="0,0,0,6"/>

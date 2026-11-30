@@ -58,12 +58,36 @@ public sealed record ColorGrade
     public string? LutPath { get; init; }
     /// <summary>0..1: how much of the LUT's result is mixed in.</summary>
     public double LutIntensity { get; init; } = 1;
+    /// <summary>-1..1: lifts muted colours more than saturated ones (0 = unchanged); avoids neon on already-vivid scenes.</summary>
+    public double Vibrance { get; init; }
+    /// <summary>White balance in kelvin, 2000..12000 (6500 = unchanged); lower is warmer, higher cooler.</summary>
+    public double TemperatureK { get; init; } = 6500;
+    /// <summary>0..0.25: raises the darkest values (shadow detail in dark games) without flattening mid-tones.</summary>
+    public double ShadowLift { get; init; }
+    /// <summary>0..0.25: rolls the brightest values off (keeps highlights from clipping).</summary>
+    public double HighlightRoll { get; init; }
+    /// <summary>Split toning, -0.3..0.3 per channel: tint added to shadows and to highlights (colorbalance).</summary>
+    public double ShadowR { get; init; }
+    public double ShadowG { get; init; }
+    public double ShadowB { get; init; }
+    public double HighlightR { get; init; }
+    public double HighlightG { get; init; }
+    public double HighlightB { get; init; }
+    /// <summary>0..1: darkened corners (0 = none).</summary>
+    public double Vignette { get; init; }
+    /// <summary>0..1: how much of the whole look is mixed with the original picture (1 = all of it).</summary>
+    public double Intensity { get; init; } = 1;
 
-    public bool IsIdentity => Brightness == 0 && Contrast == 1 && Saturation == 1 && Gamma == 1 && LutPath == null;
+    public bool IsIdentity => Intensity <= 0 || Brightness == 0 && Contrast == 1 && Saturation == 1 && Gamma == 1 && LutPath == null
+        && Vibrance == 0 && TemperatureK == 6500 && ShadowLift == 0 && HighlightRoll == 0 && Vignette == 0
+        && ShadowR == 0 && ShadowG == 0 && ShadowB == 0 && HighlightR == 0 && HighlightG == 0 && HighlightB == 0;
 
     public void Validate()
     {
-        if (Brightness is < -1 or > 1 || Contrast is < 0 or > 2 || Saturation is < 0 or > 3 || Gamma is < 0.1 or > 10 || LutIntensity is < 0 or > 1)
+        if (Brightness is < -1 or > 1 || Contrast is < 0 or > 2 || Saturation is < 0 or > 3 || Gamma is < 0.1 or > 10 || LutIntensity is < 0 or > 1
+            || Vibrance is < -1 or > 1 || TemperatureK is < 2000 or > 12000 || ShadowLift is < 0 or > 0.25 || HighlightRoll is < 0 or > 0.25
+            || Vignette is < 0 or > 1 || Intensity is < 0 or > 1
+            || new[] { ShadowR, ShadowG, ShadowB, HighlightR, HighlightG, HighlightB }.Any(t => t is < -0.3 or > 0.3))
             throw new SqeException(SqeError.InvalidRequest, "A colour adjustment is outside its range.");
         if (LutPath != null && (!File.Exists(LutPath) || !LutPath.EndsWith(".cube", StringComparison.OrdinalIgnoreCase)))
             throw new SqeException(SqeError.InvalidRequest, "The LUT must be an existing .cube file.");

@@ -1,0 +1,330 @@
+{
+ "schema": 1,
+ "note": "Starting values (2026-11-30), not yet tuned on real gameplay footage: see BENCHMARKS.md. Creative looks are optional and never applied automatically.",
+ "presets": [
+  {
+   "id": "dbd-clean-visibility",
+   "name": "Clean Visibility",
+   "game": "Dead by Daylight",
+   "purpose": "Lifts dark areas so survivors and killers stay visible, without crushing blacks.",
+   "sharpen": 0.25,
+   "creative": false,
+   "grade": {
+    "shadowLift": 0.06,
+    "gamma": 1.08,
+    "contrast": 1.03,
+    "saturation": 1.02,
+    "vibrance": 0.15
+   }
+  },
+  {
+   "id": "dbd-cinematic-fog",
+   "name": "Cinematic Fog",
+   "game": "Dead by Daylight",
+   "purpose": "Keeps the fog soft and cool; gentle contrast so fog does not band.",
+   "sharpen": 0,
+   "creative": false,
+   "grade": {
+    "contrast": 0.96,
+    "saturation": 0.92,
+    "temperatureK": 7200,
+    "shadowLift": 0.03,
+    "vignette": 0.25
+   }
+  },
+  {
+   "id": "dbd-dark-cinematic",
+   "name": "Dark Cinematic",
+   "game": "Dead by Daylight",
+   "purpose": "Moody and contrasty while keeping the highlights from clipping.",
+   "sharpen": 0,
+   "creative": false,
+   "grade": {
+    "contrast": 1.08,
+    "gamma": 0.95,
+    "saturation": 0.9,
+    "temperatureK": 6000,
+    "highlightRoll": 0.03,
+    "vignette": 0.35
+   }
+  },
+  {
+   "id": "dbd-sharp-detail",
+   "name": "Sharp Detail",
+   "game": "Dead by Daylight",
+   "purpose": "Foliage and texture detail with controlled sharpening.",
+   "sharpen": 0.45,
+   "creative": false,
+   "grade": {
+    "contrast": 1.04,
+    "shadowLift": 0.03
+   }
+  },
+  {
+   "id": "dbd-natural-competitive",
+   "name": "Natural Competitive",
+   "game": "Dead by Daylight",
+   "purpose": "Close to the game, a little more shadow detail.",
+   "sharpen": 0.2,
+   "creative": false,
+   "grade": {
+    "gamma": 1.05,
+    "shadowLift": 0.04
+   }
+  },
+  {
+   "id": "fn-vibrant-clean",
+   "name": "Vibrant Clean",
+   "game": "Fortnite",
+   "purpose": "Livelier colour through vibrance (muted colours first) so vivid scenes do not turn neon.",
+   "sharpen": 0.2,
+   "creative": false,
+   "grade": {
+    "vibrance": 0.3,
+    "saturation": 1.04,
+    "contrast": 1.03
+   }
+  },
+  {
+   "id": "fn-competitive",
+   "name": "Competitive",
+   "game": "Fortnite",
+   "purpose": "Clear outlines and readable HUD.",
+   "sharpen": 0.35,
+   "creative": false,
+   "grade": {
+    "contrast": 1.06,
+    "vibrance": 0.15,
+    "shadowLift": 0.03
+   }
+  },
+  {
+   "id": "fn-cinematic",
+   "name": "Cinematic",
+   "game": "Fortnite",
+   "purpose": "Warmer, softer, filmic.",
+   "sharpen": 0,
+   "creative": false,
+   "grade": {
+    "contrast": 1.05,
+    "saturation": 0.95,
+    "temperatureK": 5900,
+    "highlightRoll": 0.04,
+    "vignette": 0.25
+   }
+  },
+  {
+   "id": "fn-high-detail",
+   "name": "High Detail",
+   "game": "Fortnite",
+   "purpose": "Clean textures, slight sharpening.",
+   "sharpen": 0.45,
+   "creative": false,
+   "grade": {
+    "contrast": 1.03,
+    "vibrance": 0.1
+   }
+  },
+  {
+   "id": "rl-crisp-arena",
+   "name": "Crisp Arena",
+   "game": "Rocket League",
+   "purpose": "Defined cars, ball and arena lines.",
+   "sharpen": 0.35,
+   "creative": false,
+   "grade": {
+    "contrast": 1.05,
+    "vibrance": 0.15
+   }
+  },
+  {
+   "id": "rl-clean-motion",
+   "name": "Clean Motion",
+   "game": "Rocket League",
+   "purpose": "Fast motion kept clean: little sharpening and no added blur.",
+   "sharpen": 0.15,
+   "creative": false,
+   "grade": {
+    "contrast": 1.02,
+    "vibrance": 0.1
+   }
+  },
+  {
+   "id": "rl-vibrant-arena",
+   "name": "Vibrant Arena",
+   "game": "Rocket League",
+   "purpose": "Bright team colours.",
+   "sharpen": 0,
+   "creative": false,
+   "grade": {
+    "vibrance": 0.35,
+    "saturation": 1.05,
+    "contrast": 1.04
+   }
+  },
+  {
+   "id": "cod-clean-combat",
+   "name": "Clean Combat",
+   "game": "Call of Duty",
+   "purpose": "Readable highlights and shadows in high-motion scenes, smoke kept natural.",
+   "sharpen": 0.3,
+   "creative": false,
+   "grade": {
+    "contrast": 1.04,
+    "shadowLift": 0.03,
+    "highlightRoll": 0.03,
+    "saturation": 0.98
+   }
+  },
+  {
+   "id": "cod-cinematic",
+   "name": "Cinematic",
+   "game": "Call of Duty",
+   "purpose": "Desaturated, warm, filmic.",
+   "sharpen": 0,
+   "creative": false,
+   "grade": {
+    "contrast": 1.06,
+    "saturation": 0.9,
+    "temperatureK": 6100,
+    "highlightRoll": 0.04,
+    "vignette": 0.3
+   }
+  },
+  {
+   "id": "cod-controlled-contrast",
+   "name": "Controlled Contrast",
+   "game": "Call of Duty",
+   "purpose": "Compresses the extremes so explosions and dark corners both keep detail.",
+   "sharpen": 0,
+   "creative": false,
+   "grade": {
+    "contrast": 1.03,
+    "shadowLift": 0.05,
+    "highlightRoll": 0.05
+   }
+  },
+  {
+   "id": "uni-natural-clean",
+   "name": "Natural Clean",
+   "game": "Universal",
+   "purpose": "A light touch for any game.",
+   "sharpen": 0.15,
+   "creative": false,
+   "grade": {
+    "contrast": 1.02,
+    "vibrance": 0.1
+   }
+  },
+  {
+   "id": "uni-soft-cinematic",
+   "name": "Soft Cinematic",
+   "game": "Universal",
+   "purpose": "Soft highlights and gentle warmth.",
+   "sharpen": 0,
+   "creative": false,
+   "grade": {
+    "contrast": 0.97,
+    "saturation": 0.95,
+    "highlightRoll": 0.05,
+    "vignette": 0.2,
+    "temperatureK": 6200
+   }
+  },
+  {
+   "id": "uni-high-contrast",
+   "name": "High Contrast",
+   "game": "Universal",
+   "purpose": "Punchy contrast.",
+   "sharpen": 0,
+   "creative": false,
+   "grade": {
+    "contrast": 1.12,
+    "saturation": 1.03
+   }
+  },
+  {
+   "id": "uni-neutral-detail",
+   "name": "Neutral Detail",
+   "game": "Universal",
+   "purpose": "Colours untouched, detail sharpened slightly.",
+   "sharpen": 0.3,
+   "creative": false,
+   "grade": {}
+  },
+  {
+   "id": "shinji-captain-gold",
+   "name": "Captain Gold",
+   "game": "Shinji (creative)",
+   "purpose": "Warm golden highlights.",
+   "sharpen": 0,
+   "creative": true,
+   "grade": {
+    "temperatureK": 5600,
+    "highlightR": 0.06,
+    "highlightG": 0.03,
+    "highlightB": -0.05,
+    "vignette": 0.2
+   }
+  },
+  {
+   "id": "shinji-obsidian",
+   "name": "Obsidian",
+   "game": "Shinji (creative)",
+   "purpose": "Deep, cool, contrasty.",
+   "sharpen": 0,
+   "creative": true,
+   "grade": {
+    "contrast": 1.1,
+    "saturation": 0.85,
+    "shadowB": 0.05,
+    "gamma": 0.96,
+    "vignette": 0.35
+   }
+  },
+  {
+   "id": "shinji-sakanade-violet",
+   "name": "Sakanade Violet",
+   "game": "Shinji (creative)",
+   "purpose": "Violet shadows, neutral highlights.",
+   "sharpen": 0,
+   "creative": true,
+   "grade": {
+    "shadowR": 0.04,
+    "shadowB": 0.08,
+    "saturation": 0.95,
+    "contrast": 1.04
+   }
+  },
+  {
+   "id": "shinji-midnight",
+   "name": "Midnight",
+   "game": "Shinji (creative)",
+   "purpose": "Cool night blue.",
+   "sharpen": 0,
+   "creative": true,
+   "grade": {
+    "temperatureK": 7800,
+    "saturation": 0.85,
+    "contrast": 1.06,
+    "gamma": 0.94,
+    "vignette": 0.3
+   }
+  },
+  {
+   "id": "shinji-golden-dusk",
+   "name": "Golden Dusk",
+   "game": "Shinji (creative)",
+   "purpose": "Late-afternoon warmth.",
+   "sharpen": 0,
+   "creative": true,
+   "grade": {
+    "temperatureK": 5200,
+    "highlightR": 0.05,
+    "highlightG": 0.02,
+    "saturation": 1.05,
+    "highlightRoll": 0.03
+   }
+  }
+ ]
+}

@@ -27,6 +27,8 @@ history has every one, starting from the unmodified upstream import.
 - **Production** and **Quality Checker** pages over one shared render queue; queue pause/resume and export history.
 - **Benchmarks and retention tests** (spec §69–§70): `shinji-sqe bench` (candidates measured against an identically
   framed lossless reference, stored in benchmarks.jsonl) and `shinji-sqe retention add|record|due|list`.
+- **Grading looks** (spec §49): Dead by Daylight, Fortnite, Rocket League, Call of Duty and universal presets plus optional
+  Shinji creative looks, with vibrance, white balance, tone curve, split toning, vignette and intensity (GRADING_PRESETS.md).
 - `shinji-sqe` command-line tool (probe, encoders, methods, plan, export, validate, compare).
 - 81 automated SQE tests against real FFmpeg (3 of them run real RIFE inference when the runtime is installed).
 - Original branding: mark, wordmark, app/installer/tray icons (16–256 px), installer wizard art.

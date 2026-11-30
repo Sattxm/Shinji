@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Methods\methods.json" LogicalName="Shinji.Quality.methods.json" />
+    <EmbeddedResource Include="Grading\presets.json" LogicalName="Shinji.Quality.presets.json" />
     <InternalsVisibleTo Include="Shinji.Quality.Tests" />
   </ItemGroup>
 

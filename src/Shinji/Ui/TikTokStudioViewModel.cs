@@ -256,6 +256,35 @@ public sealed class TikTokStudioViewModel : INotifyPropertyChanged, IDisposable
 
     public bool Upscaling => UpscaleQuality != "off";
 
+    /// <summary>The looks (spec §49): None first; game presets, then Shinji's optional creative looks. Never applied by itself.</summary>
+    public IReadOnlyList<ChoiceOption> LookOptions { get; } =
+        [new(App.Text.Get("studio.lookNone"), "none"), .. Quality.Grading.GradePresets.All.Select(p => new ChoiceOption(p.Label, p.Id))];
+
+    public string Look
+    {
+        get;
+        set
+        {
+            field = value;
+            RaiseMany(nameof(Look), nameof(HasLook), nameof(LookPurpose));
+            Replan();
+        }
+    } = "none";
+
+    public bool HasLook => Look != "none";
+    public string LookPurpose => Quality.Grading.GradePresets.Find(Look)?.Purpose ?? "";
+
+    public double LookIntensity
+    {
+        get;
+        set
+        {
+            field = Math.Clamp(value, 0, 1);
+            Raise();
+            Replan();
+        }
+    } = 1;
+
     public string UpscaleContent
     {
         get;
@@ -451,14 +480,19 @@ public sealed class TikTokStudioViewModel : INotifyPropertyChanged, IDisposable
                 _ => Composition.Vertical1080(mode),
             } with { FocusX = FocusX };
         }
+        ColorGrade? grade = null;
+        double lookSharpen = 0;
+        if (Quality.Grading.GradePresets.Find(Look) is { } preset)
+            (grade, lookSharpen) = preset.At(LookIntensity);
         return new ExportRequest
         {
+            Grade = grade,
             SourcePath = SourcePath!,
             OutputPath = output,
             MethodId = MethodId,
             Composition = comp,
             HighFps = BlendHighFps ? HighFpsHandling.Blend : HighFpsHandling.Drop,
-            Sharpen = Sharpen,
+            Sharpen = Sharpen > 0 ? Sharpen : lookSharpen, // the user's own sharpening wins over the look's suggestion
             Denoise = Denoise,
             MotionBlur = MotionBlur ? new Quality.Blur.MotionBlurOptions() : null,
             InterpolateTo = Interpolate60 ? new Rational(60, 1) : null,
