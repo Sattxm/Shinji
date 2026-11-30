@@ -216,6 +216,16 @@ jobs:
           $env:PATH = "$env:SHINJI_TEST_VULKAN_DIR;$env:PATH"
           ./tools/ci/verify-install.ps1 -Setup releases\Shinji-Setup.exe -Out test-results\install-check
 
+      # The main download: the portable zip, extracted into a fresh folder and started from there (no installer, nothing
+      # run from the temporary folder), checked the same way as the installed copy.
+      - name: "Portable zip: extract, start and check it records"
+        id: portablecheck
+        if: ${{ !cancelled() && steps.portable.outcome == 'success' }}
+        run: |
+          $env:PATH = "$env:SHINJI_TEST_VULKAN_DIR;$env:PATH"
+          $zip = Get-ChildItem releases -Filter '*-portable-win-x64.zip' | Select-Object -First 1
+          ./tools/ci/verify-install.ps1 -Portable $zip.FullName -Out test-results\portable-check
+
       - name: Screenshots of the running app (development build, software rendering)
         id: screenshots
         continue-on-error: true
@@ -271,14 +281,19 @@ jobs:
           portable=$(ls ./*-portable-win-x64.zip | head -n1)
           portable=${portable#./}
           version=${portable#Shinji-}; version=${version%-portable-win-x64.zip}
+          # A fixed name, so releases/latest/download/Shinji-portable-win-x64.zip is always the newest.
+          mv "$portable" Shinji-portable-win-x64.zip; portable=Shinji-portable-win-x64.zip
           (cd ../windows-tools && zip -q -r -9 ../out/Shinji-windows-tools.zip ffmpeg ai)
-          sha256sum Shinji-Setup.exe "$portable" Shinji-windows-tools.zip > SHA256SUMS.txt
+          sha256sum "$portable" Shinji-Setup.exe Shinji-windows-tools.zip > SHA256SUMS.txt
           cd ..
           tag="test-build-${GITHUB_RUN_NUMBER}"
           {
             echo "Test build ${GITHUB_RUN_NUMBER} of Shinji ${version}, made from commit ${GITHUB_SHA:0:7} by GitHub Actions."
             echo
-            echo "**Download \`Shinji-Setup.exe\` below and run it.** It is not code-signed yet: if Windows says \"Windows protected your PC\", click **More info**, then **Run anyway**."
+            echo "**Download \`Shinji-portable-win-x64.zip\`, right-click it, Extract All, then open \`Shinji.exe\` in the extracted folder.** Nothing to install; everything is inside (recording engine, FFmpeg, RIFE, Real-ESRGAN, Visual C++ runtime). Keep the folder somewhere permanent (for example Documents\\Shinji)."
+            echo
+            echo "\`Shinji-Setup.exe\` is the installer version of the same build. It is not code-signed yet: on a PC with Smart App Control, Windows blocks it (error 4551, a program it unpacks into the temporary folder); use the portable zip there. Smart App Control can also block unsigned programs started from any folder; signing Shinji with a trusted certificate is the only fix that keeps it on."
+            echo
             echo "Needs Windows 10 (2004 or newer) or 11, 64-bit. The AI features need a graphics driver with Vulkan (NVIDIA, AMD or Intel)."
             echo
             echo "## Checked on Windows before publishing"
@@ -288,6 +303,8 @@ jobs:
             echo "On GitHub's Windows Server 2025 machine (no graphics card, software rendering). Game capture and hardware encoders (NVENC, AMF, Quick Sync) need a real gaming PC and were not tested here."
             echo
             echo '```'
+            cat results/test-results/portable-check/portable-check.txt
+            echo
             cat results/test-results/install-check/install-check.txt
             echo
             cat results/test-results/selftests/selftests.txt 2>/dev/null || echo "(recording self-tests did not run)"
@@ -328,8 +345,15 @@ jobs:
         run: |
           set "PATH=%SHINJI_TEST_VULKAN_DIR%;%PATH%"
           call build.bat -CI -Repo %GITHUB_REPOSITORY%
-      - name: The installer was made
+      - name: "build.bat's portable folder: start it and check it records"
         shell: pwsh
         run: |
-          $setup = Get-Item releases\Shinji-Setup.exe
-          "{0}: {1:N1} MB" -f $setup.Name, ($setup.Length / 1MB) | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          $zip = Get-ChildItem output -Filter '*-portable-win-x64.zip' | Select-Object -First 1
+          if (-not $zip -or -not (Test-Path output\Shinji\Shinji.exe)) { throw 'build.bat made no output\Shinji\Shinji.exe and zip' }
+          $env:PATH = "$env:SHINJI_TEST_VULKAN_DIR;$env:PATH"
+          ./tools/ci/verify-install.ps1 -Portable $zip.FullName -Out build-bat-check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: build-bat-check
+          path: build-bat-check/

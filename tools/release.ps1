@@ -88,7 +88,7 @@ if ($Phase -in 'all', 'stage') {
 $out = if ([IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path $repo $Out }
 $captions = Join-Path $out "captions-runtime\$captionsZip"
 $vpk = (Get-Command vpk -ErrorAction SilentlyContinue)?.Source ?? (Join-Path $env:USERPROFILE '.dotnet\tools\vpk.exe')
-if (-not (Test-Path $vpk)) { throw 'vpk not found: dotnet tool install -g vpk --version 1.2.161' }
+if (($Phase -in 'all', 'pack') -and -not (Test-Path $vpk)) { throw 'vpk not found: dotnet tool install -g vpk --version 1.2.161' }
 
 # Signing, when a certificate is named (see above); checked before the long build starts.
 $signParams = $null

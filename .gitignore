@@ -11,3 +11,5 @@ installer/redist/
 docs/superpowers/
 # build.bat downloads its tools here (.NET SDK, PowerShell, vpk, OBS runtime, bundled tools)
 .build-tools/
+# build.bat puts the portable Shinji here
+output/

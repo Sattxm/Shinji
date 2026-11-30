@@ -1,23 +1,27 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 <#
-  What build.bat does: builds Shinji's Windows installer (releases\Shinji-Setup.exe) on this PC, with everything inside
-  it (the OBS recording engine, FFmpeg, RIFE, Real-ESRGAN and their models, Microsoft's Visual C++ runtime).
+  What build.bat does: builds Shinji on this PC as a portable folder, output\Shinji (open Shinji.exe there; nothing is
+  installed), and a zip of it, with everything inside (the OBS recording engine, FFmpeg, RIFE, Real-ESRGAN and their
+  models, Microsoft's Visual C++ runtime copied from this PC). -Installer also makes releases\Shinji-Setup.exe.
   Runs in Windows PowerShell 5.1, which every Windows 10 and 11 has, and brings the rest into .build-tools\ (nothing is
   installed for the whole PC except Inno Setup for this user, when it is missing):
     - the .NET 10 SDK (Microsoft's dotnet-install.ps1, its signature checked), unless one is installed;
-    - PowerShell 7 and vpk (Velopack) as .NET tools from NuGet, at fixed versions;
-    - Inno Setup 6 (winget, else its signed installer from jrsoftware.org), unless installed;
+    - PowerShell 7 as a .NET tool from NuGet, at a fixed version;
+    - with -Installer only: vpk (Velopack) from NuGet and Inno Setup 6 (winget, else its signed installer), unless installed;
     - OBS Studio 32.2.2's own release (its SHA-256 pinned; tools\release.ps1 checks every file is signed by OBS Project);
     - auto captions' engine (SHA-256 pinned) and Microsoft's vc_redist.x64.exe (release.ps1 checks Microsoft's signature);
     - FFmpeg, RIFE and Real-ESRGAN built from pinned sources by the project's GitHub build (tools\windows\*.sh), from its
       latest release, checked against that release's SHA256SUMS.txt (-Tools: a folder of your own instead).
-  Then tools\release.ps1 builds, checks and packs. Usage: build.bat [-Tools <folder with ffmpeg\ and ai\>] [-Repo owner/name] [-CI]
+  Then tools\release.ps1 builds and checks (every bundled program is started once). Usage:
+    build.bat [-Installer] [-Tools <folder with ffmpeg\ and ai\>] [-Repo owner/name] [-CI]
 #>
 param(
     # The GitHub project whose latest release carries Shinji-windows-tools.zip (default: this checkout's origin).
     [string]$Repo = '',
     # A folder with ffmpeg\ and ai\ already (tools\windows\*.sh output) instead of the release's.
     [string]$Tools = '',
+    # Also make the installer (releases\Shinji-Setup.exe): needs Velopack and Inno Setup as well.
+    [switch]$Installer,
     # No question at the end (a build machine).
     [switch]$CI
 )
@@ -52,7 +56,7 @@ function Native([string]$exe, [string[]]$arguments) {
     try { & $exe @arguments 2>$null } catch { @() } finally { $ErrorActionPreference = $before }
 }
 
-Write-Host 'Shinji: building the Windows installer. The first time takes about 20 to 40 minutes.' -ForegroundColor Green
+Write-Host 'Shinji: building Shinji for Windows. The first time takes about 15 to 30 minutes.' -ForegroundColor Green
 if (-not [Environment]::Is64BitOperatingSystem) { throw 'Shinji needs 64-bit Windows.' }
 if ([Environment]::OSVersion.Version.Build -lt 19041) { throw 'Shinji needs Windows 10 version 2004 (build 19041) or newer.' }
 $qualifier = Split-Path $root -Qualifier
@@ -81,8 +85,8 @@ if ($installed -and (Native $installed.Source @('--list-sdks') | Where-Object { 
     $env:PATH = "$dotnetDir;$env:PATH"
 }
 
-# --- PowerShell 7 and vpk ------------------------------------------------------------------------------------------------
-Step 'PowerShell 7 and Velopack (vpk)'
+# --- PowerShell 7 ---------------------------------------------------------------------------------------------------------
+Step 'PowerShell 7'
 $pwsh = $null
 $installedPwsh = Get-Command pwsh -ErrorAction SilentlyContinue
 if ($installedPwsh) {
@@ -97,6 +101,8 @@ if (-not $pwsh) {
         if ($LASTEXITCODE) { throw 'PowerShell 7 did not install.' }
     }
 }
+if ($Installer) {
+Step 'Velopack (vpk)'
 $vpkDir = Join-Path $cache 'vpk'
 if (-not (Test-Path (Join-Path $vpkDir 'vpk.exe'))) {
     & $dotnet tool install vpk --version 1.2.161 --tool-path $vpkDir
@@ -125,6 +131,7 @@ if (-not (Find-Iscc)) {
     if (-not (Find-Iscc)) { throw 'Inno Setup 6 did not install. Install it from https://jrsoftware.org/isdl.php and run build.bat again.' }
 }
 Write-Host "   $(Find-Iscc)"
+}
 
 # --- OBS's recording engine (libobs) ---------------------------------------------------------------------------------------
 Step 'OBS Studio 32.2.2 (recording engine)'
@@ -138,7 +145,8 @@ if (-not $obsDll) {
 }
 $obsRoot = $obsDll.Directory.Parent.Parent.FullName
 
-# --- Captions engine and the Visual C++ runtime ---------------------------------------------------------------------------
+# --- Captions engine and the Visual C++ runtime (the installer carries them) -----------------------------------------------
+if ($Installer) {
 Step 'Auto captions engine and Microsoft Visual C++ runtime'
 Get-Pinned 'https://github.com/BasilForge/Kairos/releases/download/captions-runtime-crispasr-0.8.55/kairos-captions-runtime-crispasr-0.8.55.zip' `
     (Join-Path $root 'releases\captions-runtime\shinji-captions-runtime-crispasr-0.8.55.zip') 'bffb983c2547196c13cb273c9071786d73a55c5d2192af939799aebd3353f91f'
@@ -146,6 +154,7 @@ $vcRedist = Join-Path $root 'installer\redist\vc_redist.x64.exe'
 if (-not (Test-Path $vcRedist)) {
     New-Item -ItemType Directory -Force (Split-Path $vcRedist) | Out-Null
     Download 'https://aka.ms/vc14/vc_redist.x64.exe' $vcRedist
+}
 }
 
 # --- FFmpeg, RIFE, Real-ESRGAN ----------------------------------------------------------------------------------------------
@@ -180,16 +189,46 @@ foreach ($need in 'ffmpeg\ffmpeg.exe', 'ai\rife\rife-ncnn-vulkan.exe', 'ai\reale
 }
 
 # --- Build -------------------------------------------------------------------------------------------------------------------
-Step 'Building, checking and packing Shinji (tools\release.ps1)'
-& $pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\release.ps1') -Obs $obsRoot -Tools $Tools
+Step 'Building and checking Shinji (tools\release.ps1)'
+$phase = 'stage'
+if ($Installer) { $phase = 'all' }
+& $pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\release.ps1') -Obs $obsRoot -Tools $Tools -Phase $phase
 if ($LASTEXITCODE) { throw "The build stopped (exit $LASTEXITCODE): the reason is in the messages above." }
-$setup = Join-Path $root 'releases\Shinji-Setup.exe'
-if (-not (Test-Path $setup)) { throw 'releases\Shinji-Setup.exe was not made.' }
+
+# --- The portable folder ---------------------------------------------------------------------------------------------------
+Step 'Making the portable folder'
+$version = ([xml](Get-Content (Join-Path $root 'src\Shinji\Shinji.csproj'))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+$stage = Join-Path $root "dist\stage-Shinji-$version"
+if (-not (Test-Path (Join-Path $stage 'Shinji.exe'))) { throw "The build made no $stage\Shinji.exe." }
+$output = Join-Path $root 'output'
+$app = Join-Path $output 'Shinji'
+if (Test-Path $app) { Remove-Item $app -Recurse -Force }
+New-Item -ItemType Directory -Force $output | Out-Null
+Copy-Item $stage $app -Recurse
+# Microsoft's Visual C++ runtime beside the program (app-local, as its licence allows), from this PC's own copy, so the
+# folder also runs on a PC without it. The recording engine needs 14.50 or newer.
+$vcDlls = 'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'msvcp140_atomic_wait.dll', 'vcruntime140.dll', 'vcruntime140_1.dll', 'concrt140.dll'
+$system = Join-Path $env:SystemRoot 'System32'
+$vcVersion = $null
+$msvcp = Join-Path $system 'msvcp140.dll'
+if (Test-Path $msvcp) { $vcVersion = [version](Get-Item $msvcp).VersionInfo.ProductVersion.Split(' ')[0] }
+if ($vcVersion -and $vcVersion -ge [version]'14.50') {
+    foreach ($dll in $vcDlls) { if (Test-Path (Join-Path $system $dll)) { Copy-Item (Join-Path $system $dll) $app -Force } }
+    Write-Host "   Visual C++ runtime $vcVersion copied into the folder"
+} else {
+    Write-Warning ("This PC's Visual C++ runtime is {0}: Shinji needs 14.50 or newer. Install Microsoft's Visual C++ Redistributable (x64) from https://aka.ms/vc14/vc_redist.x64.exe, then run build.bat again." -f $(if ($vcVersion) { $vcVersion } else { 'missing' }))
+    throw 'The portable folder needs the Visual C++ runtime 14.50 or newer.'
+}
+$zip = Join-Path $output "Shinji-$version-portable-win-x64.zip"
+if (Test-Path $zip) { Remove-Item $zip }
+Compress-Archive -Path (Join-Path $app '*') -DestinationPath $zip
 
 Write-Host ''
-Write-Host ("Done. The installer is ready: {0} ({1:N0} MB)" -f $setup, ((Get-Item $setup).Length / 1MB)) -ForegroundColor Green
+Write-Host "Done. Shinji is ready: $app\Shinji.exe" -ForegroundColor Green
+Write-Host ("The same folder as a zip, to copy to another PC: {0} ({1:N0} MB)" -f $zip, ((Get-Item $zip).Length / 1MB)) -ForegroundColor Green
+if ($Installer) { Write-Host "The installer: $(Join-Path $root 'releases\Shinji-Setup.exe')" -ForegroundColor Green }
 if (-not $CI) {
-    $answer = Read-Host 'Install Shinji on this PC now? (Y/N)'
-    if ($answer -match '^[Yy]') { Start-Process -FilePath $setup }
+    $answer = Read-Host 'Start Shinji now? (Y/N)'
+    if ($answer -match '^[Yy]') { Start-Process -FilePath (Join-Path $app 'Shinji.exe') -WorkingDirectory $app }
 }
 exit 0

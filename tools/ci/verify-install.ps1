@@ -12,18 +12,23 @@
     empty or frozen capture fails.
   Writes <Out>\install-check.txt (one PASS/FAIL line per check) and copies the files made and Shinji's logs to <Out>.
   Exit 0 only if every check passed. For a build machine or a test PC only: it installs Shinji for this user.
+  -Portable <zip> checks the portable package instead: extracted into a fresh folder (nothing installed, nothing run
+  from the temporary folder) and started from there; the report is then portable-check.txt.
 #>
 param(
-    [Parameter(Mandatory)][string]$Setup,
+    [string]$Setup,
+    [string]$Portable,
     [Parameter(Mandatory)][string]$Out,
-    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Shinji')
+    [string]$InstallDir = ''
 )
+if (-not $Setup -and -not $Portable) { throw 'Pass -Setup <Shinji-Setup.exe> or -Portable <portable zip>' }
+if (-not $InstallDir) { $InstallDir = $Portable ? (Join-Path $env:USERPROFILE 'Shinji-portable') : (Join-Path $env:LOCALAPPDATA 'Shinji') }
 
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
-$report = Join-Path $Out 'install-check.txt'
-Set-Content $report "== Shinji install check $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') on $([Environment]::OSVersion.VersionString)" -Encoding utf8
+$report = Join-Path $Out ($Portable ? 'portable-check.txt' : 'install-check.txt')
+Set-Content $report "== Shinji $($Portable ? 'portable package' : 'install') check $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') on $([Environment]::OSVersion.VersionString)" -Encoding utf8
 $failed = [System.Collections.Generic.List[string]]::new()
 function Note([string]$line) { Write-Host $line; Add-Content $report $line -Encoding utf8 }
 function Check([string]$name, [bool]$ok, [string]$detail = '') {
@@ -41,13 +46,22 @@ function Run([string]$exe, [string[]]$arguments, [int]$timeoutSec = 120) {
     @{ Code = $p.ExitCode; Out = $o.Result; Err = $e.Result }
 }
 
-# --- Install -------------------------------------------------------------------------------------------------------
-$wizardLog = Join-Path $Out 'wizard.log'
-$wizard = Start-Process -FilePath $Setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$InstallDir`"", "/LOG=`"$wizardLog`"" -PassThru -Wait
-Check 'install wizard (silent)' ($wizard.ExitCode -eq 0) "exit $($wizard.ExitCode)"
-$exe = Get-ChildItem $InstallDir -Recurse -Filter Shinji.exe -ErrorAction SilentlyContinue |
-    Sort-Object { $_.Directory.Name -ne 'current' } | Select-Object -First 1
-Check 'Shinji.exe installed' ([bool]$exe) ($exe ? $exe.FullName : "nothing in $InstallDir")
+# --- Install (or extract the portable package) -------------------------------------------------------------------------
+if ($Portable) {
+    if (Test-Path $InstallDir) { Remove-Item $InstallDir -Recurse -Force }
+    Expand-Archive $Portable $InstallDir
+    $exe = Get-Item (Join-Path $InstallDir 'Shinji.exe') -ErrorAction SilentlyContinue
+    Check 'portable zip extracts with Shinji.exe at its top' ([bool]$exe) ($exe ? "$((Get-Item $Portable).Length / 1MB -as [int]) MB zip into $InstallDir" : "no Shinji.exe in $InstallDir")
+    $vc = @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll' | Where-Object { -not (Test-Path (Join-Path $InstallDir $_)) })
+    Check 'Visual C++ runtime inside the package' ($vc.Count -eq 0) ($vc ? "missing: $($vc -join ', ')" : 'app-local')
+} else {
+    $wizardLog = Join-Path $Out 'wizard.log'
+    $wizard = Start-Process -FilePath $Setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$InstallDir`"", "/LOG=`"$wizardLog`"" -PassThru -Wait
+    Check 'install wizard (silent)' ($wizard.ExitCode -eq 0) "exit $($wizard.ExitCode)"
+    $exe = Get-ChildItem $InstallDir -Recurse -Filter Shinji.exe -ErrorAction SilentlyContinue |
+        Sort-Object { $_.Directory.Name -ne 'current' } | Select-Object -First 1
+    Check 'Shinji.exe installed' ([bool]$exe) ($exe ? $exe.FullName : "nothing in $InstallDir")
+}
 if (-not $exe) { exit 1 }
 $app = $exe.Directory.FullName
 $expected = 'Shinji.dll', 'obs.dll', 'obs-ffmpeg-mux.exe', 'libobs-version.txt', 'obs-plugins\64bit\win-capture.dll', 'obs-plugins\64bit\obs-x264.dll',
@@ -55,12 +69,14 @@ $expected = 'Shinji.dll', 'obs.dll', 'obs-ffmpeg-mux.exe', 'libobs-version.txt',
     'LICENSE', 'THIRD-PARTY-NOTICES.md', 'licenses'
 $missing = @($expected | Where-Object { -not (Test-Path (Join-Path $app $_)) })
 Check 'program files in the install folder' ($missing.Count -eq 0) ($missing ? "missing: $($missing -join ', ')" : "$((Get-ChildItem $app -Recurse -File).Count) files, libobs $((Get-Content (Join-Path $app 'libobs-version.txt')).Trim())")
-$shortcut = Get-ChildItem (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs') -Recurse -Filter 'Shinji*.lnk' -ErrorAction SilentlyContinue | Select-Object -First 1
-Check 'Start menu shortcut' ([bool]$shortcut) ($shortcut ? $shortcut.FullName : 'none')
-$uninstall = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Shinji' -ErrorAction SilentlyContinue
-Check 'Apps & features entry' ([bool]$uninstall) ($uninstall ? "$($uninstall.DisplayName) $($uninstall.DisplayVersion)" : 'none')
+if (-not $Portable) {
+    $shortcut = Get-ChildItem (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs') -Recurse -Filter 'Shinji*.lnk' -ErrorAction SilentlyContinue | Select-Object -First 1
+    Check 'Start menu shortcut' ([bool]$shortcut) ($shortcut ? $shortcut.FullName : 'none')
+    $uninstall = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Shinji' -ErrorAction SilentlyContinue
+    Check 'Apps & features entry' ([bool]$uninstall) ($uninstall ? "$($uninstall.DisplayName) $($uninstall.DisplayVersion)" : 'none')
+}
 & (Join-Path $PSScriptRoot 'check-bundle.ps1') -Stage $app
-Check 'bundled tools start from the install folder' ($LASTEXITCODE -eq 0)
+Check "bundled tools start from the $($Portable ? 'portable' : 'install') folder" ($LASTEXITCODE -eq 0)
 
 $ffmpeg = Join-Path $app 'ffmpeg\ffmpeg.exe'
 $ffprobe = Join-Path $app 'ffmpeg\ffprobe.exe'
@@ -162,7 +178,7 @@ function CheckVideo([string]$name, [string]$file, [double]$minSeconds) {
 $engine = Start-Process -FilePath $exe.FullName -ArgumentList '--background' -PassThru
 $status = WaitFor { param($s) $s.engine.bufferActive } 180
 Note "engine status: $($status | ConvertTo-Json -Compress -Depth 6)"
-Check 'installed engine starts and keeps an instant replay' ([bool]$status.engine.bufferActive) ($status ? "encoder $($status.engine.encoder), $($status.engine.width)x$($status.engine.height), $([Math]::Round($status.engine.fps, 1)) fps, version $($status.version), error: $($status.error)" : 'the engine did not answer')
+Check "$($Portable ? 'portable' : 'installed') engine starts and keeps an instant replay" ([bool]$status.engine.bufferActive) ($status ? "encoder $($status.engine.encoder), $($status.engine.width)x$($status.engine.height), $([Math]::Round($status.engine.fps, 1)) fps, version $($status.version), error: $($status.error)" : 'the engine did not answer')
 
 if ($status.engine.bufferActive) {
     # A replay with some seconds in it.
@@ -210,5 +226,6 @@ Stop-Process -Id $screen.Id -Force -ErrorAction SilentlyContinue
 $logs = Join-Path $env:APPDATA 'Shinji\logs'
 if (Test-Path $logs) { Copy-Item $logs (Join-Path $Out 'engine-logs') -Recurse -Force }
 
-Note ($failed.Count -eq 0 ? '== install check: every check passed' : "== install check: $($failed.Count) failed: $($failed -join '; ')")
+$what = $Portable ? 'portable check' : 'install check'
+Note ($failed.Count -eq 0 ? "== ${what}: every check passed" : "== ${what}: $($failed.Count) failed: $($failed -join '; ')")
 exit ($failed.Count -eq 0 ? 0 : 1)
