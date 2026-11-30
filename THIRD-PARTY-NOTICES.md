@@ -1,6 +1,13 @@
 # Third-party notices
 
-Shinji's own source code is licensed under the GNU General Public License, version 2 or (at your option) any later version. See [LICENSE](LICENSE).
+Shinji is a **modified version of Kairos** 1.2.1 by BasilForge (<https://github.com/BasilForge/Kairos>, commit
+`fb2a125acb1a4819548e408cb8d85b281409df`), licensed under the GNU General Public License, version 2 or (at your option)
+any later version. The repository's first commit is the unmodified upstream import, so every change Shinji made is in
+its history. Shinji's own additions (the Shinji Quality Engine in `src/Shinji.Quality*`, the branding in
+`assets/branding`, and the changes listed in CHANGELOG.md) are under the same license. See [LICENSE](LICENSE).
+
+The rest of this file is the upstream notice, updated for what Shinji ships. Where it says "Shinji" about work done
+upstream (the libobs integration, the editor, the share panel), that work is Kairos's.
 
 Release builds include the following components, copied unmodified from OBS Studio 32.2.2 (<https://github.com/obsproject/obs-studio>).
 
@@ -96,7 +103,7 @@ The other icons in the interface come from the Segoe Fluent Icons font that ship
 
 The X, TikTok and Instagram marks in the share panel are trademarks of their owners and only identify where a clip is posted. The round logo images were supplied by the project owner (TikTok's note filled in white and Instagram's circle trimmed to the image edge, for the dark tiles).
 
-The Gaming page's colour ring (`src/Shinji/Ui/Assets/Gaming`) was supplied by the project owner. The Vibrance picture beside it is cut from VALORANT art (Jett), supplied by the project owner: Shinji was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project. The Steam achievements badge is drawn in the page itself. The platinum trophy is read on the user's own PC and never ships: it is the trophy look taken from the user's other trophy notifier.
+The Gaming page's colour ring (`src/Shinji/Ui/Assets/Gaming/colour-ring.png`) was supplied by Kairos's owner. Kairos's Vibrance picture (cut from third-party game art) is **not** in Shinji: `vibrance.png` was replaced by an original abstract picture made for Shinji. The Steam achievements badge is drawn in the page itself. The platinum trophy is read on the user's own PC and never ships: it is the trophy look taken from the user's other trophy notifier.
 
 The emoji pictures in the caption picker (`src/Shinji/Ui/Assets/Emoji`) are Microsoft's Fluent Emoji designs as Windows 11 draws them (Segoe UI Emoji), MIT License, Copyright (c) Microsoft Corporation, <https://github.com/microsoft/fluentui-emoji>. Its license text ships as `licenses/FluentEmoji-MIT.txt`.
 
@@ -105,7 +112,9 @@ The editor's stickers (`stickers`, from `src/Shinji/Assets/Stickers`) are pictur
 transparent 160 px square by `tools/fetch-stickers.ps1`; nothing else was changed. Its license text ships as
 `licenses/NotoEmoji-Apache-2.0.txt`.
 
-The game filters (`filters\ShinjiFilters64.dll` and `filters\ShinjiFilters32.dll`, from `src/Shinji/Assets/GameFilters`) are
+**Not shipped by Shinji.** Shinji does not put shaders inside games (its grading runs on recorded footage), so the prebuilt
+game-filter DLLs are not in this repository and the feature is off (`GameFilters.Available`). The upstream description
+follows for reference: the game filters (`filters\ShinjiFilters64.dll` and `filters\ShinjiFilters32.dll`, from `src/Shinji/Assets/GameFilters`) are
 built from **ReShade** 6.8.0, Copyright 2014 Patrick Mours, BSD 3-Clause License, <https://github.com/crosire/reshade>,
 with Shinji's changes in `tools/game-filters/reshade-shinji.patch` (no overlay, never online, its own file names, the
 look read again when Shinji writes it) by `tools/game-filters/build-filters.ps1`. They build in MinHook (BSD 2-Clause),
@@ -114,8 +123,18 @@ stb (MIT or public domain), glad (MIT), utfcpp (Boost), SPIRV-Headers (MIT), Vul
 ship as `licenses/ReShade-LICENSES.txt`. Shinji is not made or endorsed by ReShade's author. The effect file
 `filters\Shinji.fx` is Shinji's own.
 
-## Wordmark fonts (in the name images only)
+## Shinji's branding
 
-The name in the sidebar (`src/Shinji/Ui/Assets/wordmark-en.png`, `wordmark-ar.png`) is drawn from
-**Fraunces** (Undercase Type) and **Aref Ruqaa** (Abdullah Aref), both under the SIL Open Font License 1.1.
-The fonts themselves are not shipped.
+The mark, wordmark, icons and installer pictures (`assets/branding`, `src/Shinji/app.ico`,
+`src/Shinji/Ui/Assets/wordmark-*.png`, `installer/wizard*.png`) are Shinji's own original geometric designs, drawn as
+SVG paths with no font (the tagline in `shinji-wordmark.svg` names Inter, Segoe UI or a system sans-serif and embeds
+none). They are not derived from any franchise artwork or logo. See ASSET_MANIFEST.md.
+
+## Tools used by the Shinji Quality Engine
+
+The Quality Engine runs **FFmpeg** and **FFprobe** as separate programs (`ffmpeg\ffmpeg.exe`, `ffmpeg\ffprobe.exe`).
+Release builds bundle a GPL build of FFmpeg (LGPL-2.1-or-later code compiled with GPL parts: x264, x265 and others);
+its exact version, source link and SHA-256 are recorded in DEPENDENCIES.md when the bundle is fetched by
+`tools/get-ffmpeg.ps1`, and its license texts ship in `licenses/FFmpeg/`. Planned AI runtimes (Real-ESRGAN-ncnn-vulkan,
+MIT; rife-ncnn-vulkan, MIT; ncnn, BSD-3-Clause) and their model files are listed in DEPENDENCIES.md with their own
+licenses before any of them ships.

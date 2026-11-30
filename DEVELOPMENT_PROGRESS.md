@@ -1,0 +1,64 @@
+# Development progress
+
+Milestones from SHINJI_MASTER_SPEC.md §82. "Done" means implemented **and** verified as stated in TEST_RESULTS.md;
+anything only compiled is marked so.
+
+## Milestone 0 — Research and baseline: **done (Windows runtime baseline pending)**
+
+- [x] Independent repository; first commit is the unmodified Kairos 1.2.1 import (provenance for GPL §2a).
+- [x] All referenced repositories cloned and read; SOURCE_AUDIT.md with SHAs, licences, files, classification.
+- [x] Licences checked; GPL-2.0-or-later kept; deceptive techniques identified and rejected (measured for the 120 fps method).
+- [x] Kairos builds (0 warnings, 0 errors, cross-targeted from Linux).
+- [ ] Launch Kairos, verify recording, measure performance — **needs Windows + GPU**.
+- [x] Architecture selected (ARCHITECTURE.md); dependency manifest (DEPENDENCIES.md).
+- [ ] Official TikTok documentation — **pending** (host not reachable from the dev environment).
+
+## Milestone 1 — Shinji foundation and design system: **implemented, compiled; UI not seen running**
+
+- [x] Independent identity: names, namespaces, storage (`%LOCALAPPDATA%\Shinji`), mutexes, pipes, Run key, installer id.
+- [x] No upstream update feed, support or donation links; captions engine pinned to its upstream asset hash.
+- [x] Recording engine preserved unchanged.
+- [x] Original branding (mark, wordmark, ICOs 16–256, tray, installer art).
+- [x] Design tokens as theme seeds: Captain Purple (default), Captain Gold, Obsidian; live switching.
+- [x] Home wallpaper: local import, decode-once cache, subject side, opacity, brightness; never downloaded.
+- [x] Persistent settings (inherited store; new appearance fields normalised).
+- [ ] Verify startup, recording and replay on Windows; screenshots via `--render`.
+- [ ] Spec's sidebar (Home, Capture, Library, Editor, Enhance, TikTok Studio, Production, Quality Checker, Settings).
+
+## Milestone 2 — Shinji Quality Engine: **engine done and tested; window pages not built**
+
+- [x] FFprobe analysis, frame timing, unique fps, recommendations.
+- [x] Shared media-processing layer (one planner, one runner).
+- [x] Auto Quality, Turbo, Safe 60, Studio (+ Maximum Quality and four lab methods).
+- [x] Validation before promotion; atomic, never-overwrite output.
+- [x] Benchmark candidates via the CLI (`plan`/`export` per method) and metrics (`compare`).
+- [x] 70 automated tests against real FFmpeg.
+- [ ] Basic TikTok Studio page in the window (next).
+- [ ] Official browser upload workflow buttons (open upload page, open folder, copy path, copy caption).
+- [ ] Bundle a pinned FFmpeg build (`tools/get-ffmpeg.ps1`).
+
+## Milestone 3 — Library and Editor: **inherited from Kairos, not yet extended**
+
+Kairos already has a library, player, Simple and Advanced editors, 9:16, captions and overlays. Shinji-specific work
+(After-Effects-style preview zoom/pan/pixel inspection, comparison views) not started.
+
+## Milestone 4 — AI and professional enhancement: **groundwork only**
+
+- [x] Frame-blend reduction of >60 fps footage (real temporal blur), weighting curves, shutter-angle sample counts.
+- [ ] Live grading engine with preview/export parity; gaming presets.
+- [ ] Real-ESRGAN and RIFE workers (ncnn-vulkan), supersampling, interpolation-assisted blur, Render AI Preview, cache.
+
+## Milestone 5 — Advanced TikTok functionality: **partly in the engine**
+
+- [x] Maximum Quality, method versioning, Experimental Lab methods (engine).
+- [ ] Benchmark database, Quality Checker page, Production page (queue engine exists).
+
+## Milestones 6–7 — Final design, performance, packaging: **not started**
+
+## How to continue (next session)
+
+1. Read CLAUDE.md, this file, KNOWN_LIMITATIONS.md, `git log`, and TEST_RESULTS.md.
+2. On Windows: build, run, `--render` each page, verify recording/replay, fix any runtime binding issue in the new UI.
+3. Add the TikTok Studio + Production pages wired to `Shinji.Quality` (RenderQueue, Planner explanation, validation).
+4. Add `tools/get-ffmpeg.ps1` and bundle FFmpeg into `ffmpeg\` in the release layout.
+5. Start milestone 4 with the RIFE worker (its models are in git) and Real-ESRGAN.

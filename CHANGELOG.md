@@ -1,0 +1,40 @@
+# Changelog
+
+Shinji is a modified version of Kairos 1.2.1 (BasilForge, GPL-2.0-or-later). This file lists Shinji's changes; the git
+history has every one, starting from the unmodified upstream import.
+
+## Unreleased (0.1.0 development)
+
+### Added
+- **Shinji Quality Engine** (`src/Shinji.Quality`, cross-platform): source analysis (codec, colour, HDR, rotation,
+  audio tracks, CFR/VFR timing, unique fps), real hardware-encoder detection, per-family rate control, H.264 levels,
+  versioned methods (Auto, Turbo, Safe 60, Studio, Maximum Quality, lab methods), filter graph (BT.709 normalisation,
+  HDR tone mapping, CFR, drop/blend frame-rate reduction, fill/fit/blurred background/manual crop, grading, CAS),
+  validation before promotion (structure, fast start, codec/profile/level, size, colour tags, measured fps, CFR, audio,
+  duration, full decode, Turbo packet SHA-256), immutable jobs with real progress/ETA and cancellation, persistent
+  render queue, PSNR/SSIM/VMAF metrics.
+- `shinji-sqe` command-line tool (probe, encoders, methods, plan, export, validate, compare).
+- 70 automated SQE tests against real FFmpeg.
+- Original branding: mark, wordmark, app/installer/tray icons (16–256 px), installer wizard art.
+- Themes: Captain Purple (default), Captain Gold, Obsidian, selectable live from General → Theme.
+- Home wallpaper: import a local image (copied into Shinji's data folder), subject side, opacity, brightness; shown in
+  Home's stage only while nothing records.
+- Project documentation (SOURCE_AUDIT, ARCHITECTURE, DESIGN_SYSTEM, ASSET_MANIFEST, DEPENDENCIES, TIKTOK_METHODS,
+  BENCHMARKS, TEST_RESULTS, KNOWN_LIMITATIONS, DEVELOPMENT_PROGRESS, CLAUDE/AGENTS).
+
+### Changed
+- Renamed throughout (namespaces, assembly, project, installer, language files, environment variables, mutexes, pipes,
+  Run key, data folders) so Shinji installs and runs independently of Kairos.
+- Tray state colours: recording red `#EF4444`, active gold, saved green, error amber, idle muted.
+- Custom themes read the video area's colours from the derived default palette.
+
+### Removed / turned off
+- Updates from the upstream project (no feed until Shinji publishes its own releases).
+- Upstream Discord and donation links.
+- In-game ReShade injection (prebuilt DLLs not shipped; feature gated off; cleanup of older installs still works).
+- Steam achievement editor (unlock/lock).
+- Upstream third-party game art on the Gaming page (replaced with an original picture) and upstream docs/screenshots.
+
+### Fixed
+- HDR + blurred background export crashed FFmpeg 6.1 (heap corruption in `boxblur` after zscale); normalised to yuv420p
+  after tone mapping.

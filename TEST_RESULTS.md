@@ -1,0 +1,55 @@
+# Test results
+
+Latest run: 2026-11-30, Linux x64 container (4 vCPU, 15 GB RAM, no GPU), .NET SDK 10.0.115, FFmpeg 6.1.1 (Ubuntu build,
+no libvmaf, no usable hardware encoders).
+
+## Automated
+
+| Suite | Command | Result |
+|---|---|---|
+| Shinji Quality Engine | `dotnet test tests/Shinji.Quality.Tests -c Release` | **70 passed, 0 failed** (≈30 s) |
+| Shinji app build (Windows target) | `dotnet build src/Shinji/Shinji.csproj -c Release -p:EnableWindowsTargeting=true` | **Succeeded, 0 warnings, 0 errors** |
+| Upstream Kairos build (baseline) | same, on the unmodified clone | Succeeded, 0 warnings, 0 errors |
+| Shinji app tests (`tests/Shinji.Tests`, Windows-only) | — | **Not run** (needs Windows) |
+
+### What the SQE suite covers (real FFmpeg, synthetic clips)
+
+Clips are generated per run: 1080p60 H.264/AAC, vertical H.264 + Opus in MKV, 10-bit HEVC PQ HDR, variable frame rate,
+144 fps, full-range BT.601, two audio tracks (Mix, Microphone), 30 fps duplicated to 60, 2560×1440, an MP4 without fast
+start, a 20 s clip (cancellation), and random bytes (corrupt).
+
+- Probe: codec, size, rate, colour, AAC-LC 48 kHz; HDR and 10-bit detection; corrupt input → `CorruptInput`.
+- Timing: CFR vs VFR from packet timestamps; duplicates → unique fps ≈ 30 for 30-in-60; recommendations for HDR, high
+  fps, full range, multiple tracks.
+- Encoders: x264 works; hardware encoders only reported as working if a real encode succeeds.
+- Planner: Auto → Turbo for compatible video; Auto → Safe 60 with reasons when the picture changes; explicit Turbo refuses
+  to re-encode; HDR tone mapped; 144 fps → 60 with `tmix` blend; never raises the rate by repeating frames; source can't
+  be the output; Maximum Quality is one FFmpeg run with two outputs and never plainly upscales the master.
+- Exports (all validated before promotion): Turbo (video packets SHA-256 identical, Opus → AAC, original unchanged);
+  Safe 60 1080×1920 High@4.2 BT.709 CFR; HDR → tagged SDR with blurred background; 144 → 60 fps blended; VFR → CFR;
+  full-range BT.601 → limited BT.709 (Studio); chosen audio track becomes the only track; Maximum Quality master
+  1440×2560 + delivery 1080×1920; cancel leaves no partial file and the source unchanged; corrupt source fails honestly
+  and writes nothing; validator catches a file without fast start.
+- Metrics: identical files → PSNR ∞ / SSIM 1; CRF 45 copy scores lower; VMAF reported as not measured without libvmaf.
+- Queue: jobs run in order, Auto resolves per job; a job saved as running reloads as Interrupted and can be retried.
+- Units: H.264 levels, per-family rate control, blur weights and shutter samples, NTSC rationals, method catalog
+  (fallback rules, experimental gating, rejected techniques, broken override ignored), progress/ETA parsing, promotion
+  never overwrites, composition filters, filter path escaping.
+
+### Defect found by the suite
+
+`Hdr_is_delivered_as_tagged_sdr` exposed an FFmpeg 6.1 abort (exit 134, heap corruption in `boxblur` after zscale's
+float output). Fixed in `FilterGraph.ColorToBt709` by normalising to `yuv420p`; 70/70 after the fix.
+
+## Manual end-to-end (CLI)
+
+`shinji-sqe export game.mp4 out.mp4 --method studio --vertical 1080 --fit blur --sharpen 0.3` on a 6 s 1920×1080
+60 fps clip: 12 of 12 checks passed (structure, fast start, H.264 High@4.2, 1080×1920, yuv420p, BT.709, 60 fps measured,
+CFR, AAC-LC 48 kHz stereo, duration 6 s, clean decode). Wall time 11.9 s on 4 vCPU (x264 `slow`).
+
+## Requires manual verification on Windows (not passed, not failed)
+
+Recording (game/window/display capture, DirectX/Vulkan/OpenGL games), hardware encoding and fallback, replay saving
+and buffering, separate audio tracks, hotkeys, screenshots, recording recovery, multi-monitor movement, every WPF page
+and the new Shinji UI (theme presets, wallpaper, icons), high-DPI scaling, Arabic layout, installer install/uninstall,
+offline operation of a packaged build, captions download.
