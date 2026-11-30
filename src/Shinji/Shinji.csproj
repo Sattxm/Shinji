@@ -19,7 +19,7 @@
     <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..'))=/_/</PathMap>
     <AssemblyName>Shinji</AssemblyName>
     <RootNamespace>Shinji</RootNamespace>
-    <Version>1.2.1</Version>
+    <Version>0.1.0</Version>
     <Product>Shinji</Product>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <ApplicationIcon>app.ico</ApplicationIcon>

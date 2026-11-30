@@ -1,14 +1,21 @@
 name: Windows build (complete, tested)
 
-# Builds the whole Shinji for Windows with everything bundled, tests it on Windows, and produces the installer:
+# Builds the whole Shinji for Windows with everything bundled, tests it on Windows, and publishes the installer only if
+# every test passed:
 #   1. windows-tools (Linux): ffmpeg.exe/ffprobe.exe and the AI workers (RIFE, Real-ESRGAN) built from pinned sources
 #      (tools/windows/*.sh), with the Real-ESRGAN models checked against their pinned SHA-256.
 #   2. build (Windows): Shinji published self-contained; libobs from OBS's own signed 32.2.2 release (SHA-256 pinned,
-#      every file checked as signed by OBS Project); the tools staged beside it; every bundled executable started on
-#      Windows; the Quality Engine's test suite run against the bundled FFmpeg, RIFE and Real-ESRGAN (real inference on a
-#      software Vulkan driver, the build machine has no graphics card); screenshots of the running app's pages; then the
-#      install wizard (Inno Setup + Velopack) and a portable zip.
-# Nothing is published: the files come out as this run's artifacts. Signing is release.yml's job (SignPath).
+#      every file checked as signed by OBS Project); the tools staged beside it; every bundled executable started; the
+#      install wizard (Inno Setup + Velopack) and a portable zip. Then, each reported even if another fails:
+#        - the app's and the Quality Engine's tests (the engine's against the bundled FFmpeg, RIFE and Real-ESRGAN, with
+#          real inference on a software Vulkan driver: the build machine has no graphics card);
+#        - the recording engine's self-tests (recording, instant replay in memory and on the disk, screenshot);
+#        - Shinji-Setup.exe installed silently, and the installed Shinji started as a user starts it: its instant replay
+#          saved, a recording and a screenshot made, each file checked to show what was on the screen;
+#        - screenshots of the app's pages.
+#   3. publish (main only, when everything above passed): Shinji-Setup.exe and the portable zip on the repository's
+#      Releases page, so https://github.com/<owner>/<repo>/releases/latest/download/Shinji-Setup.exe is always the newest
+#      tested build. Not code-signed (signing is release.yml's job, through SignPath).
 
 on:
   push:
@@ -18,6 +25,11 @@ on:
 
 permissions:
   contents: read
+
+# One build of a branch at a time (a newer push waits; the Releases page is never written by two at once).
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
@@ -79,14 +91,6 @@ jobs:
           "$env:USERPROFILE\.dotnet\tools" >> $env:GITHUB_PATH
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --version 6.7.3 -y --no-progress }
 
-      - name: App tests (Windows)
-        run: |
-          $env:SHINJI_TEST_SKIP = ./tools/ci/test-skip.ps1
-          dotnet build tests/Shinji.Tests -c Release --nologo
-          if ($LASTEXITCODE) { exit 1 }
-          dotnet run --project tests/Shinji.Tests -c Release --no-build
-          if ($LASTEXITCODE) { exit 1 }
-
       - name: Downloads (each one checked)
         run: |
           function Get-Pinned([string]$url, [string]$file, [string]$sha) {
@@ -123,45 +127,16 @@ jobs:
           "Mesa $($rel.tag_name), Vulkan loader $($loader.FullName)" | Write-Output
 
       - name: Build (stage, bundle check, installer)
+        id: build
         run: |
           # The test-only Vulkan loader on PATH for the bundle check's AI workers (not copied into the program).
           $env:PATH = "$env:SHINJI_TEST_VULKAN_DIR;$env:PATH"
           ./tools/release.ps1 -Obs $env:OBS_DIR -Tools dist\windows-tools
 
-      - name: Quality Engine tests on Windows, against the bundled tools
-        run: |
-          $version = ([xml](Get-Content src\Shinji\Shinji.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-          $stage = Resolve-Path "dist\stage-Shinji-$version"
-          $env:PATH = "$env:SHINJI_TEST_VULKAN_DIR;$env:PATH"
-          $env:SHINJI_FFMPEG_DIR = "$stage\ffmpeg"
-          $env:SHINJI_RIFE_EXE = "$stage\ai\rife\rife-ncnn-vulkan.exe"
-          $env:SHINJI_RIFE_MODELS = "$stage\ai\rife\models"
-          $env:SHINJI_REALESRGAN_EXE = "$stage\ai\realesrgan\realesrgan-ncnn-vulkan.exe"
-          $env:SHINJI_REALESRGAN_MODELS = "$stage\ai\realesrgan\models"
-          dotnet test tests/Shinji.Quality.Tests -c Release --logger "trx;LogFileName=sqe-windows.trx" --logger "console;verbosity=normal" --results-directory test-results
-          if ($LASTEXITCODE) { exit 1 }
-          # Every AI test must have run (none skipped) on this machine.
-          [xml]$trx = Get-Content test-results\sqe-windows.trx
-          $skipped = $trx.TestRun.ResultSummary.Counters.notExecuted
-          if ([int]$skipped -gt 0) { throw "$skipped tests were skipped: the bundled AI workers did not run" }
-
-      - name: Screenshots of the running app (development build, software rendering)
-        run: |
-          dotnet publish src\Shinji -c Release -r win-x64 --self-contained true -p:ShinjiDevTools=true -o dist\devtools --nologo -v quiet
-          if ($LASTEXITCODE) { exit 1 }
-          New-Item -ItemType Directory -Force screenshots, "$env:RUNNER_TEMP\shinji-data" | Out-Null
-          $env:SHINJI_DATA = "$env:RUNNER_TEMP\shinji-data"
-          foreach ($lang in 'en', 'ar') {
-            foreach ($page in 'status', 'studio', 'production', 'checker', 'clips', 'capture', 'general', 'quality') {
-              $png = Join-Path (Resolve-Path screenshots).Path "$page-$lang.png"
-              $p = Start-Process -FilePath dist\devtools\Shinji.exe -ArgumentList @('--render', $page, $png, $lang) -PassThru -Wait -NoNewWindow
-              if ($p.ExitCode -ne 0 -or -not (Test-Path $png)) { throw "--render $page $lang failed (exit $($p.ExitCode))" }
-            }
-          }
-
       # The portable zip carries Microsoft's Visual C++ runtime beside the program (app-local, as Microsoft's redistributable
       # licence allows), since no installer puts it on the PC; the install wizard installs Microsoft's own package instead.
       - name: Portable zip
+        id: portable
         env:
           VCRT_URL: https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.52.37029-hfcedb63_45.conda
           VCRT_SHA256: fc56758530ae98573f0caf9a1270a4e2c77f3c53a2662bac5a6ccd0998f5c94b
@@ -195,10 +170,133 @@ jobs:
             releases/SHA256SUMS.txt
           if-no-files-found: error
 
+      # From here each check runs even when an earlier one failed, so one run reports every problem; any failure stops
+      # the publish job.
+      - name: App tests (Windows)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          $env:SHINJI_TEST_SKIP = ./tools/ci/test-skip.ps1
+          dotnet build tests/Shinji.Tests -c Release --nologo
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet run --project tests/Shinji.Tests -c Release --no-build
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Quality Engine tests on Windows, against the bundled tools
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          $version = ([xml](Get-Content src\Shinji\Shinji.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $stage = Resolve-Path "dist\stage-Shinji-$version"
+          $env:PATH = "$env:SHINJI_TEST_VULKAN_DIR;$env:PATH"
+          $env:SHINJI_FFMPEG_DIR = "$stage\ffmpeg"
+          $env:SHINJI_RIFE_EXE = "$stage\ai\rife\rife-ncnn-vulkan.exe"
+          $env:SHINJI_RIFE_MODELS = "$stage\ai\rife\models"
+          $env:SHINJI_REALESRGAN_EXE = "$stage\ai\realesrgan\realesrgan-ncnn-vulkan.exe"
+          $env:SHINJI_REALESRGAN_MODELS = "$stage\ai\realesrgan\models"
+          dotnet test tests/Shinji.Quality.Tests -c Release --logger "trx;LogFileName=sqe-windows.trx" --logger "console;verbosity=normal" --results-directory test-results
+          if ($LASTEXITCODE) { exit 1 }
+          # Every AI test must have run (none skipped) on this machine.
+          [xml]$trx = Get-Content test-results\sqe-windows.trx
+          $skipped = $trx.TestRun.ResultSummary.Counters.notExecuted
+          if ([int]$skipped -gt 0) { throw "$skipped tests were skipped: the bundled AI workers did not run" }
+
+      # The self-tests and renders are in development builds only: a copy of the release stage (the same libobs, plugins
+      # and tools) with a development Shinji published over it. Never packaged.
+      - name: Development build over the release stage
+        id: devstage
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          $version = ([xml](Get-Content src\Shinji\Shinji.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          Copy-Item "dist\stage-Shinji-$version" dist\devstage -Recurse
+          dotnet publish src\Shinji -c Release -r win-x64 --self-contained true -p:ShinjiDevTools=true -o dist\devstage --nologo -v quiet
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Recording engine self-tests (record, instant replay, screenshot)
+        if: ${{ !cancelled() && steps.devstage.outcome == 'success' }}
+        run: ./tools/ci/verify-selftests.ps1 -Build dist\devstage -Out test-results\selftests -DataDir "$env:RUNNER_TEMP\selftest-data"
+
+      - name: Install Shinji-Setup.exe and check the installed app records
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          # The test-only Vulkan loader for the AI workers' start check (users have vulkan-1.dll from their graphics driver).
+          $env:PATH = "$env:SHINJI_TEST_VULKAN_DIR;$env:PATH"
+          ./tools/ci/verify-install.ps1 -Setup releases\Shinji-Setup.exe -Out test-results\install-check
+
+      - name: Screenshots of the running app (development build, software rendering)
+        if: ${{ !cancelled() && steps.devstage.outcome == 'success' }}
+        run: |
+          New-Item -ItemType Directory -Force screenshots, "$env:RUNNER_TEMP\shinji-data" | Out-Null
+          $env:SHINJI_DATA = "$env:RUNNER_TEMP\shinji-data"
+          foreach ($lang in 'en', 'ar') {
+            foreach ($page in 'status', 'studio', 'production', 'checker', 'clips', 'capture', 'general', 'quality') {
+              $png = Join-Path (Resolve-Path screenshots).Path "$page-$lang.png"
+              $p = Start-Process -FilePath dist\devstage\Shinji.exe -ArgumentList @('--render', $page, $png, $lang) -PassThru -Wait -NoNewWindow
+              if ($p.ExitCode -ne 0 -or -not (Test-Path $png)) { throw "--render $page $lang failed (exit $($p.ExitCode))" }
+            }
+          }
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: screenshots-and-test-results
           path: |
             screenshots/
             test-results/
+
+  publish:
+    name: publish (tested installer)
+    needs: build
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@cc203385981b70ca67e1cc392babf9cc229d5806 # v4.1.9
+        with:
+          name: shinji-windows
+          path: out
+      - uses: actions/download-artifact@cc203385981b70ca67e1cc392babf9cc229d5806 # v4.1.9
+        with:
+          name: screenshots-and-test-results
+          path: results
+      - name: Publish on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd out
+          portable=$(ls ./*-portable-win-x64.zip | head -n1)
+          portable=${portable#./}
+          version=${portable#Shinji-}; version=${version%-portable-win-x64.zip}
+          sha256sum Shinji-Setup.exe "$portable" > SHA256SUMS.txt
+          cd ..
+          tag="test-build-${GITHUB_RUN_NUMBER}"
+          {
+            echo "Test build ${GITHUB_RUN_NUMBER} of Shinji ${version}, made from commit ${GITHUB_SHA:0:7} by GitHub Actions."
+            echo
+            echo "**Download \`Shinji-Setup.exe\` below and run it.** It is not code-signed yet: if Windows says \"Windows protected your PC\", click **More info**, then **Run anyway**."
+            echo "Needs Windows 10 (2004 or newer) or 11, 64-bit. The AI features need a graphics driver with Vulkan (NVIDIA, AMD or Intel)."
+            echo
+            echo "## Checked on Windows before publishing"
+            echo
+            echo "On GitHub's Windows Server 2025 machine (no graphics card, software rendering). Game capture and hardware encoders (NVENC, AMF, Quick Sync) need a real gaming PC and were not tested here."
+            echo
+            echo '```'
+            cat results/test-results/install-check/install-check.txt
+            echo
+            cat results/test-results/selftests/selftests.txt
+            echo '```'
+            echo
+            echo "## SHA-256"
+            echo
+            echo '```'
+            cat out/SHA256SUMS.txt
+            echo '```'
+          } > notes.md
+          gh release create "$tag" out/Shinji-Setup.exe "out/$portable" out/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "Shinji ${version} (test build ${GITHUB_RUN_NUMBER})" --notes-file notes.md --latest
+          # Keep the three newest test builds.
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep '^test-build-' | sort -t- -k3 -n -r | tail -n +4 |
+            while read -r old; do gh release delete "$old" --cleanup-tag --yes; done
+          echo "Published: https://github.com/${GH_REPO}/releases/latest/download/Shinji-Setup.exe" >> "$GITHUB_STEP_SUMMARY"

@@ -22,7 +22,8 @@ clone() { # dir url commit
   if [ ! -d "$1/.git" ]; then
     git init -q "$1" && git -C "$1" remote add origin "$2"
     git -C "$1" fetch -q --depth 1 origin "$3" && git -C "$1" checkout -q FETCH_HEAD
-    git -C "$1" submodule update -q --init --recursive --depth 1
+    # Some submodules are listed with SSH addresses (git@github.com:...), which need a key: fetch them over HTTPS.
+    git -c url."https://github.com/".insteadOf="git@github.com:" -C "$1" submodule update -q --init --recursive --depth 1
   fi
   echo "$(basename "$1") $2 $(git -C "$1" rev-parse HEAD)" >> "$MANIFEST"
   git -C "$1" submodule status --recursive | sed 's/^/  submodule /' >> "$MANIFEST"
