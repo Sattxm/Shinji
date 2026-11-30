@@ -120,9 +120,29 @@
                     </LinearGradientBrush>
                 </Grid.OpacityMask>
                 <Border x:Name="Stage" CornerRadius="28" Background="{DynamicResource Player}" FlowDirection="LeftToRight" AutomationProperties.Name="{l:T status.preview}">
-                    <Border CornerRadius="28">
-                        <Border.Background><ImageBrush ImageSource="{Binding Preview}" Stretch="UniformToFill"/></Border.Background>
-                    </Border>
+                    <Grid>
+                        <!-- Home's wallpaper (HomeWallpaper.cs): only an image the user imported, only while nothing records.
+                             The subject keeps to its anchor side; a veil sets its brightness and a fade from the other side keeps
+                             the page's name and actions readable. Static and cached: no animation, no live blur (spec §34). -->
+                        <Grid Visibility="{Binding ShowHomeWallpaper, Converter={StaticResource Vis}}" CacheMode="BitmapCache" ClipToBounds="True">
+                            <Image Source="{Binding HomeWallpaperImage}" Stretch="UniformToFill" HorizontalAlignment="{Binding WallpaperAlignment}"
+                                   VerticalAlignment="Center" Opacity="{Binding WallpaperOpacity}" RenderOptions.BitmapScalingMode="HighQuality"
+                                   AutomationProperties.Name="{l:T wallpaper.title}"/>
+                            <Rectangle Fill="Black" Opacity="{Binding WallpaperDim}" IsHitTestVisible="False"/>
+                            <Rectangle IsHitTestVisible="False">
+                                <Rectangle.Fill>
+                                    <LinearGradientBrush StartPoint="{Binding WallpaperFadeStart}" EndPoint="{Binding WallpaperFadeEnd}">
+                                        <GradientStop Color="#E60D0C10" Offset="0"/>
+                                        <GradientStop Color="#990D0C10" Offset="0.38"/>
+                                        <GradientStop Color="#000D0C10" Offset="0.62"/>
+                                    </LinearGradientBrush>
+                                </Rectangle.Fill>
+                            </Rectangle>
+                        </Grid>
+                        <Border CornerRadius="28">
+                            <Border.Background><ImageBrush ImageSource="{Binding Preview}" Stretch="UniformToFill"/></Border.Background>
+                        </Border>
+                    </Grid>
                 </Border>
                 <!-- The picture on the card, as OBS Studio shows its own (every frame, nothing through memory); the one above when it cannot -->
                 <l:LiveStage FlowDirection="LeftToRight" Active="{Binding PreviewLive}" OnCard="{Binding PreviewOnCard, Mode=OneWayToSource}"/>

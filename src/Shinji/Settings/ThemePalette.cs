@@ -95,40 +95,66 @@ public sealed partial class ThemePalette
         return new ThemePalette(s.Id, c, s.BgEnd);
     }
 
-    /// <summary>Today's look (beta 75): every key pinned to the value Theme.xaml has had.</summary>
+    /// <summary>
+    /// Captain Purple, Shinji's default look (DESIGN_SYSTEM.md): charcoal pages over obsidian, royal purple for active
+    /// controls, soft violet where the accent is read as text (royal purple measures about 2.9:1 on charcoal; soft violet
+    /// about 6.6:1), captain gold kept for the brand. The video area stays neutral near-black in every theme.
+    /// </summary>
     public static readonly ThemeSeed ShinjiSeed = new("shinji",
-        Base: 0x2E2726, Surface: 0x3A3130, SurfaceHover: 0x443A39, Stroke: 0x4E4241, Text: 0xF5ECEA, Subtext: 0xBBAAA7,
-        Accent: 0xF48BA4, Success: 0x2ED47A, Warning: 0xFFB020, Danger: 0xFF7A7A)
+        Base: 0x16141C, Surface: 0x1C1924, SurfaceHover: 0x251B35, Stroke: 0x2B2734, Text: 0xF2EFF7, Subtext: 0xA8A4B2,
+        Accent: 0x7952B3, Success: 0x4ADE80, Warning: 0xF59E0B, Danger: 0xEF4444)
     {
-        Mantle = 0x282120,
-        Crust = 0x221C1B,
+        Mantle = 0x110F15,
+        Crust = 0x0D0C10,
         Overrides = new Dictionary<string, uint>
         {
-            ["Bg"] = 0xFF2E2726, ["NavBg"] = 0xFF282120, ["Surface"] = 0xFF3A3130, ["CardHover"] = 0xFF443A39,
-            ["HoverFill"] = 0x14FFFFFF, ["PressFill"] = 0x0FFFFFFF,
-            ["Stroke"] = 0xFF4E4241, ["StrokeStrong"] = 0xFF625453, ["ControlStroke"] = 0xFF8A7875,
-            ["TextPrimary"] = 0xFFF5ECEA, ["TextSecondary"] = 0xFFBBAAA7,
-            ["Accent"] = 0xFFF48BA4, ["AccentHover"] = 0xFFF69CB2, ["AccentSoft"] = 0xFF483436, ["OnAccent"] = 0xFF221C1B,
-            ["AccentPressed"] = 0xFFDC7F95, ["AccentChosen"] = 0xFF5B4145,
-            ["Success"] = 0xFF2ED47A, ["SuccessSoft"] = 0xFF2F3A2E, ["Warning"] = 0xFFFFB020, ["WarningSoft"] = 0xFF41352A,
-            ["Danger"] = 0xFFFF7A7A, ["DangerSoft"] = 0xFF4A2B2B, ["FieldFill"] = 0xFF2A2322,
-            ["Hero"] = 0xFF221C1B, ["FloatingBar"] = 0xE8221C1B, ["Player"] = 0xFF171211, ["Idle"] = 0xFFAD9C99,
-            ["Scrim"] = 0xB01A1514, ["ScrimSaving"] = 0xC01A1514, ["ScrimShare"] = 0xC81A1514, ["ScrimDeep"] = 0xD81A1514,
-            ["HeroFade"] = 0x99221C1B, ["HeroClear"] = 0x00221C1B,
-            ["Strip"] = 0xFF231D1C, ["StripShade"] = 0xC0201A19, ["TileFill"] = 0xFF201A19, ["RingDisc"] = 0xEE231D1C,
-            ["SeekTip"] = 0xD0221C1B, ["TimelineChosen"] = 0xFF564A52,
-            ["AccentText"] = 0xFFF48BA4, ["OnVideoText"] = 0xFFF5ECEA, ["OnVideoAccent"] = 0xFFF48BA4, ["EditorFrame"] = 0xFF2E2726, // the pages' colour, as every other theme's (the player's black read as another theme: owner, 2026-11-28)
-            ["Panel"] = 0xFF221C1B, ["PanelSolid"] = 0xFF221C1B, ["TimelineCard"] = 0xFF2E2726, ["BoxFill"] = 0xFF2E2726,
-            ["ComboBoxBorderBrushPointerOver"] = 0xFF8A7875, ["TextControlBorderBrushPointerOver"] = 0xFF8A7875,
-            ["ComboBoxBackgroundPointerOver"] = 0xFF302827, ["ComboBoxBackgroundFocused"] = 0xFF2A2322,
-            ["ComboBoxBorderBrushFocused"] = 0xFF625453, ["TextControlBackgroundPointerOver"] = 0xFF302827,
-            ["TextControlBackgroundFocused"] = 0xFF2A2322,
-            ["ComboBoxBackgroundDisabled"] = 0xFF3A3130, ["ComboBoxBorderBrushDisabled"] = 0xFF4E4241,
-            ["TextControlBackgroundDisabled"] = 0xFF3A3130, ["TextControlBorderBrushDisabled"] = 0xFF4E4241,
-            ["ComboBoxDropDownBackground"] = 0xFF3A3130, ["ComboBoxDropDownBorderBrush"] = 0xFF4E4241,
-            ["ComboBoxItemBackgroundSelected"] = 0xFF4A3F3E, ["ContextMenuBackground"] = 0xFF3A3130,
-            ["ContextMenuBorderBrush"] = 0xFF4E4241, ["FlyoutBackground"] = 0xFF3A3130, ["FlyoutBorderBrush"] = 0xFF4E4241,
-            ["ToolTipBackground"] = 0xFF3A3130, ["ToolTipBorderBrush"] = 0xFF4E4241,
+            ["OnAccent"] = 0xFFF2EFF7,
+            ["AccentText"] = 0xFFA78BFA,
+            ["OnVideoAccent"] = 0xFFA78BFA,
+            ["OnVideoText"] = 0xFFF2EFF7,
+            ["Idle"] = 0xFF777381,
+            ["Player"] = 0xFF0B0A0D,
+            ["FocusRing"] = 0xFFA78BFA,
+            ["TimelineChosen"] = 0xFF3B2F52,
         },
     };
+
+    /// <summary>Captain Gold: the same charcoal and obsidian with muted gold as the accent (dark text on gold buttons).</summary>
+    public static readonly ThemeSeed CaptainGoldSeed = new("captain-gold",
+        Base: 0x16141C, Surface: 0x1C1924, SurfaceHover: 0x24202C, Stroke: 0x2B2734, Text: 0xF2EFF7, Subtext: 0xA8A4B2,
+        Accent: 0xD4B477, Success: 0x4ADE80, Warning: 0xF59E0B, Danger: 0xEF4444)
+    {
+        Mantle = 0x110F15,
+        Crust = 0x0D0C10,
+        Overrides = new Dictionary<string, uint>
+        {
+            ["OnAccent"] = 0xFF0D0C10,
+            ["AccentText"] = 0xFFD4B477,
+            ["OnVideoAccent"] = 0xFFD4B477,
+            ["OnVideoText"] = 0xFFF2EFF7,
+            ["Idle"] = 0xFF777381,
+            ["Player"] = 0xFF0B0A0D,
+            ["FocusRing"] = 0xFFD4B477,
+        },
+    };
+
+    /// <summary>Obsidian: the darkest look, pages on obsidian itself, soft violet accent, minimal colour.</summary>
+    public static readonly ThemeSeed ObsidianSeed = new("obsidian",
+        Base: 0x0D0C10, Surface: 0x16141C, SurfaceHover: 0x1C1924, Stroke: 0x24212C, Text: 0xF2EFF7, Subtext: 0xA8A4B2,
+        Accent: 0xA78BFA, Success: 0x4ADE80, Warning: 0xF59E0B, Danger: 0xEF4444)
+    {
+        Mantle = 0x09080B,
+        Crust = 0x060508,
+        Overrides = new Dictionary<string, uint>
+        {
+            ["OnAccent"] = 0xFF0D0C10,
+            ["AccentText"] = 0xFFA78BFA,
+            ["Idle"] = 0xFF777381,
+            ["Player"] = 0xFF060508,
+            ["FocusRing"] = 0xFFA78BFA,
+        },
+    };
+
+    /// <summary>The built-in looks by id, in the order the Appearance card offers them.</summary>
+    public static readonly IReadOnlyList<ThemeSeed> BuiltIn = [ShinjiSeed, CaptainGoldSeed, ObsidianSeed];
 }

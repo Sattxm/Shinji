@@ -52,7 +52,10 @@ public sealed partial class ThemePalette
         uint success = Status(ShinjiSeed.Success), warning = Status(ShinjiSeed.Warning), danger = Status(ShinjiSeed.Danger);
 
         var o = new Dictionary<string, uint>();
-        foreach (string key in VideoKeys) o[key] = ShinjiSeed.Overrides[key];
+        // The video area keeps the default look's values: read from its derived palette (every key is there), not from its
+        // overrides (Captain Purple pins only a few keys; reading one it does not pin would throw).
+        var standard = From(ShinjiSeed);
+        foreach (string key in VideoKeys) o[key] = standard[key];
         foreach (var (key, argb) in new (string, uint)[]
         {
             ("Surface", surface), ("NavBg", surface), ("CardHover", cardHover),

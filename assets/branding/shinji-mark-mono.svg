@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SHINJI branding. Original design (c) 2026 The Shinji developers (GPL-2.0-or-later with the application).
+     Not derived from any franchise artwork or logo. See ASSET_MANIFEST.md. -->
+<svg color="#F2EFF7" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E6CB92"/><stop offset="1" stop-color="#B8955A"/></linearGradient></defs>
+<g fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round"><path d="M 214.6 78 A 100 100 0 0 1 178 214.6"/><path d="M 41.4 178 A 100 100 0 0 1 78 41.4"/></g>
+<g fill="currentColor"><rect x="150" y="27" width="16" height="12" rx="2.5" transform="rotate(12 158 33)"/><rect x="90" y="217" width="16" height="12" rx="2.5" transform="rotate(12 98 223)"/></g>
+<path d="M 168 90 A 40 40 0 1 0 128 128 A 40 40 0 1 1 88 166" fill="none" stroke="currentColor" stroke-width="19" stroke-linecap="round"/>
+</svg>

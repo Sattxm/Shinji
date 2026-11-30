@@ -238,6 +238,7 @@ public sealed class AppSettings
 
         Trophies ??= new();
         Appearance ??= new();
+        Appearance.Normalize();
     }
 
     /// <summary>Each action's key as the engine watches it: <see cref="HotkeySettings.ByAction"/>, the quick clip's only while it is on.</summary>
@@ -584,8 +585,30 @@ public sealed class AppearanceSettings
 {
     public string Theme { get; set; } = "shinji";
     /// <summary>The custom theme's colours as #RRGGBB; a bad one reads as its default.</summary>
-    public string First { get; set; } = "#F48BA4";
+    public string First { get; set; } = "#7952B3";
     public string? Second { get; set; }
+
+    /// <summary>
+    /// The Home wallpaper: an image the user imported (a copy kept in Shinji's own data folder, <see cref="Ui.HomeWallpaper"/>).
+    /// Null: a wallpaper staged beside the program for a personal build (wallpapers\shinji-captain-01.png), else none.
+    /// Nothing is ever downloaded.
+    /// </summary>
+    public string? Wallpaper { get; set; }
+    public bool WallpaperEnabled { get; set; } = true;
+    /// <summary>0.2 to 1.</summary>
+    public double WallpaperOpacity { get; set; } = 0.9;
+    /// <summary>0.3 to 1 (1 = as imported).</summary>
+    public double WallpaperBrightness { get; set; } = 0.85;
+    /// <summary>"right" (the character on the right, controls on the left: Wallpaper 01), "left" (Wallpaper 03) or "center".</summary>
+    public string WallpaperAnchor { get; set; } = "right";
+
+    public void Normalize()
+    {
+        WallpaperOpacity = double.IsFinite(WallpaperOpacity) ? Math.Clamp(WallpaperOpacity, 0.2, 1) : 0.9;
+        WallpaperBrightness = double.IsFinite(WallpaperBrightness) ? Math.Clamp(WallpaperBrightness, 0.3, 1) : 0.85;
+        if (WallpaperAnchor is not ("right" or "left" or "center"))
+            WallpaperAnchor = "right";
+    }
 }
 
 /// <summary>The share window's last choices, so the next share starts where the user left off.</summary>

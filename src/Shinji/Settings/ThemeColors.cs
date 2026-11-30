@@ -7,9 +7,11 @@ namespace Shinji.Settings;
 public static class ThemeColors
 {
     /// <summary>The app icon's rose, whatever the theme: the icon and the tray icon never change.</summary>
-    public const uint Brand = 0xF48BA4;
+    /// <summary>Captain gold: the brand colour (wordmark ring, active tray icon).</summary>
+    public const uint Brand = 0xD4B477;
     /// <summary>The app icon's plate, Shinji's window brown, whatever the theme.</summary>
-    public const uint BrandPlate = 0x2E2726;
+    /// <summary>The icon plate: charcoal.</summary>
+    public const uint BrandPlate = 0x16141C;
 
     public static ThemePalette Current { get; private set; } = ThemePalette.From(ThemePalette.ShinjiSeed);
 

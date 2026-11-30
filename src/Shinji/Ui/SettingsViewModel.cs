@@ -1601,7 +1601,7 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         if (!fresh && (Preview != null) == (frame != null))
             return;
         Preview = frame != null ? _previewBitmap : null;
-        Raise(nameof(Preview));
+        Raise(nameof(Preview), nameof(ShowHomeWallpaper));
     }
 
     void ReadLoad()

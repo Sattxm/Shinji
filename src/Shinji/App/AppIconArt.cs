@@ -6,25 +6,48 @@ using Shinji.Settings;
 namespace Shinji.App;
 
 /// <summary>
-/// Shinji's mark: a rounded plate in the window's brown, a ring of three arcs and a dot in the theme color. Drawn for the
-/// settings window and for app.ico (<c>Shinji.exe --write-icon</c>).
+/// Shinji's mark (assets/branding/shinji-mark.svg): a broken ring of two arcs with 180-degree symmetry, and an S made of
+/// two opposing arcs, on a charcoal plate. Drawn for the settings window, the tray and app.ico (<c>Shinji.exe --write-icon</c>);
+/// the geometry is the SVG's, on its 256-unit grid.
 /// </summary>
 public static class AppIconArt
 {
     public static readonly int[] Sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
 
-    /// <summary>
-    /// The ring's arcs (start, sweep; degrees clockwise from 3 o'clock), measured from the logo in the window's sidebar
-    /// (an 18 px circle with StrokeDashArray "6 1.4"), so the icons look the same.
-    /// </summary>
-    static readonly (float Start, float Sweep)[] Arcs = [(354.5f, 101.5f), (118.5f, 95.5f), (236.5f, 95.5f)];
+    /// <summary>The ring's arcs (start, sweep; degrees clockwise from 3 o'clock): radius 100 around the grid's centre.</summary>
+    static readonly (float Start, float Sweep)[] Arcs = [(330f, 90f), (150f, 90f)];
 
-    /// <summary>The ring, its centre line on <paramref name="box"/>.</summary>
+    /// <summary>The ring, its centre line on <paramref name="box"/> (the circle of radius 100 on the 256 grid).</summary>
     public static void DrawRing(Graphics g, Pen pen, RectangleF box)
     {
+        pen.StartCap = pen.EndCap = LineCap.Round;
         foreach (var (start, sweep) in Arcs)
             g.DrawArc(pen, box, start, sweep);
     }
+
+    /// <summary>
+    /// The S on the 256-unit grid mapped onto <paramref name="grid"/>: an arc of radius 40 around (128, 88) from the right
+    /// round the top to the centre, then one around (128, 168) from the centre round the bottom to the left.
+    /// </summary>
+    public static void DrawS(Graphics g, Pen pen, RectangleF grid)
+    {
+        float k = grid.Width / 256f;
+        RectangleF Around(float cx, float cy) => new(grid.X + (cx - 40) * k, grid.Y + (cy - 40) * k, 80 * k, 80 * k);
+        pen.StartCap = pen.EndCap = LineCap.Round;
+        using var path = new GraphicsPath();
+        path.AddArc(Around(128, 88), 2.86f, -272.86f);
+        path.AddArc(Around(128, 168), 270f, 272.86f);
+        g.DrawPath(pen, path);
+    }
+
+    /// <summary>The ring's box for a 256-unit grid placed at <paramref name="grid"/>.</summary>
+    public static RectangleF RingBox(RectangleF grid)
+    {
+        float k = grid.Width / 256f;
+        return new RectangleF(grid.X + 28 * k, grid.Y + 28 * k, 200 * k, 200 * k);
+    }
+
+    public const uint Ivory = 0xF2EFF7;
 
     public static Bitmap Draw(int size, uint accent)
     {
@@ -32,19 +55,20 @@ public static class AppIconArt
         using var g = Graphics.FromImage(bmp);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(Color.Transparent);
-        float d = size * 0.44f, w = size - 1;
-        using (var plate = GdiShapes.Rounded(new RectangleF(0, 0, w, w), d / 2))
+        float w = size - 1;
+        using (var plate = GdiShapes.Rounded(new RectangleF(0, 0, w, w), size * 0.21f))
         {
             using var fill = new SolidBrush(TrayMenu.Rgb(ThemeColors.BrandPlate));
             g.FillPath(fill, plate);
         }
-        Color color = TrayMenu.Rgb(accent);
-        float margin = size * 0.2f;
-        using (var ring = new Pen(color, Math.Max(1.5f, size * 0.09f)))
-            DrawRing(g, ring, new RectangleF(margin, margin, size - 2 * margin, size - 2 * margin));
-        float dot = size * 0.24f;
-        using (var brush = new SolidBrush(color))
-            g.FillEllipse(brush, (size - dot) / 2, (size - dot) / 2, dot, dot);
+        // The mark at 80% of the plate; small sizes use the heavier tray strokes (shinji-tray.svg) to stay legible.
+        var grid = new RectangleF(size * 0.1f, size * 0.1f, size * 0.8f, size * 0.8f);
+        float k = grid.Width / 256f;
+        bool small = size <= 32;
+        using (var ring = new Pen(TrayMenu.Rgb(accent), (small ? 26 : 15) * k))
+            DrawRing(g, ring, RingBox(grid));
+        using (var s = new Pen(TrayMenu.Rgb(Ivory), (small ? 30 : 19) * k))
+            DrawS(g, s, grid);
         return bmp;
     }
 

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SHINJI branding. Original design (c) 2026 The Shinji developers (GPL-2.0-or-later with the application).
+     Not derived from any franchise artwork or logo. See ASSET_MANIFEST.md. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 750 175" width="750" height="175">
+<defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E6CB92"/><stop offset="1" stop-color="#B8955A"/></linearGradient></defs>
+<g transform="translate(-6 -12) scale(0.5)"><g fill="none" stroke="url(#gold)" stroke-width="15" stroke-linecap="round"><path d="M 214.6 78 A 100 100 0 0 1 178 214.6"/><path d="M 41.4 178 A 100 100 0 0 1 78 41.4"/></g><g fill="#7952B3"><rect x="150" y="27" width="16" height="12" rx="2.5" transform="rotate(12 158 33)"/><rect x="90" y="217" width="16" height="12" rx="2.5" transform="rotate(12 98 223)"/></g><path d="M 168 90 A 40 40 0 1 0 128 128 A 40 40 0 1 1 88 166" fill="none" stroke="#F2EFF7" stroke-width="19" stroke-linecap="round"/></g>
+<g transform="translate(150 6)" fill="none" stroke="#F2EFF7" stroke-width="11" stroke-linecap="square" stroke-linejoin="bevel"><path transform="translate(0 0)" d="M 52 22 A 25 25 0 1 0 28 50 A 25 25 0 1 1 4 78"/><path transform="translate(94 0)" d="M 6 6 V 94 M 58 6 V 94 M 6 50 H 58"/><path transform="translate(196 0)" d="M 6 6 V 94"/><path transform="translate(246 0)" d="M 6 94 V 6 L 60 94 V 6"/><path transform="translate(350 0)" d="M 44 6 V 66 A 22 22 0 0 1 0 72"/><path transform="translate(438 0)" d="M 6 6 V 94"/></g>
+<text x="152" y="148" fill="#D4B477" font-family="Inter, Segoe UI, Noto Sans, DejaVu Sans, sans-serif" font-size="25" font-weight="600" letter-spacing="7.5">CAPTURE. ENHANCE. CREATE.</text>
+</svg>

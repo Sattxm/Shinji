@@ -11,7 +11,15 @@ public static class ThemeChoice
     public static ThemePalette Resolve(AppearanceSettings a) =>
         IsCustom(a) && TryHex(a.First, out var first)
             ? ThemePalette.Discord(first, TryHex(a.Second, out var second) ? second : null)
-            : ThemePalette.From(ThemePalette.ShinjiSeed);
+            : ThemePalette.From(BuiltInSeed(a.Theme));
+
+    /// <summary>"captain-gold" and "obsidian" wear their looks; "shinji", "captain-purple" and anything else wear Captain Purple.</summary>
+    public static ThemeSeed BuiltInSeed(string? id) => id switch
+    {
+        "captain-gold" => ThemePalette.CaptainGoldSeed,
+        "obsidian" => ThemePalette.ObsidianSeed,
+        _ => ThemePalette.ShinjiSeed,
+    };
 
     /// <summary>"#RRGGBB" or "RRGGBB".</summary>
     public static bool TryHex(string? s, out uint rgb)

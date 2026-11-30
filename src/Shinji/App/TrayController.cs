@@ -155,10 +155,11 @@ public sealed class TrayController : IDisposable
     /// <summary>Active and recording use the theme color; saved, error and idle keep their meaning colors.</summary>
     public static uint ColorFor(string kind) => kind switch
     {
-        "active" or "recording" => Settings.ThemeColors.Brand,
-        "saved" => 0x2ED47A,
-        "error" => 0xFFB020,
-        _ => 0xA3928F,
+        "active" => Settings.ThemeColors.Brand,
+        "recording" => 0xEF4444, // a clear red while recording (spec §26)
+        "saved" => 0x4ADE80,
+        "error" => 0xF59E0B,
+        _ => 0x777381,
     };
 
     /// <summary>Briefly shows the green "saved" icon.</summary>
@@ -212,7 +213,7 @@ public sealed class TrayController : IDisposable
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Color.Transparent);
-            using (var bg = new SolidBrush(Color.FromArgb(255, 46, 39, 38)))
+            using (var bg = new SolidBrush(TrayMenu.Rgb(Settings.ThemeColors.BrandPlate)))
             using (var path = GdiShapes.Rounded(new RectangleF(1, 1, size - 2, size - 2), 8))
                 g.FillPath(bg, path);
 
@@ -230,7 +231,9 @@ public sealed class TrayController : IDisposable
                     g.FillEllipse(brush, 10, 10, 12, 12);
                     break;
                 default:
-                    g.FillEllipse(brush, 12, 12, 8, 8);
+                    // the mark's S inside its ring (the ring's 20 px box is 200 units of the mark's 256-unit grid)
+                    using (var ink = new Pen(TrayMenu.Rgb(AppIconArt.Ivory), 2.4f))
+                        AppIconArt.DrawS(g, ink, new RectangleF(3.2f, 3.2f, 25.6f, 25.6f));
                     break;
             }
             if (updateDot)
