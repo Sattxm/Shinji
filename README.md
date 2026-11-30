@@ -18,11 +18,26 @@ screenshot made and checked). Each release page lists exactly what was checked. 
 recording engine, FFmpeg, RIFE, Real-ESRGAN and their models.
 
 The installer is not code-signed yet: if Windows says "Windows protected your PC", click **More info**, then **Run
-anyway**. The AI features need a graphics driver with Vulkan (any current NVIDIA, AMD or Intel driver).
+anyway**. The AI features need a graphics driver with Vulkan (any current NVIDIA, AMD or Intel driver). Shinji then
+starts in the tray (by the clock) and keeps an instant replay: press `Alt+F8` in a game to save the last minutes.
 
 **Or build it on your own Windows PC:** download this source (Code → Download ZIP, or `git clone`), then double-click
 **`build.bat`**. It downloads what it needs (.NET SDK, Inno Setup, OBS's recording engine, the bundled tools), builds
 `releases\Shinji-Setup.exe` and offers to install it. About 20 to 40 minutes the first time, 15 GB free space.
+
+## Using Shinji
+
+| Key | What it does |
+|---|---|
+| `Alt+F8` | Save the instant replay (the last minutes) as a clip |
+| `Alt+F7` | Start or stop a recording |
+| `Alt+F12` | Screenshot |
+| `Alt+F6` | Turn the instant replay on or off |
+
+Keys can be changed on the Hotkeys page. Clips open in the library and the editor; **Share** makes a copy that fits
+Discord's 20, 50 or 500 MB limits. **TikTok Studio** prepares a clip for TikTok: choose the clip, keep **Auto Quality**
+and **Vertical 9:16**, optionally a look, AI upscaling or interpolation, then **Export for TikTok** and open TikTok's own
+upload page. **Production** shows the export queue; **Quality Checker** compares the original with the export.
 
 ## What is here
 

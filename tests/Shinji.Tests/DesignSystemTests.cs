@@ -156,6 +156,8 @@ public static class DesignSystemTests
             "UpdateCommand", // the update card's own button (the slim bar's is AccentGhost)
             "OnDonate", // the Donate page's one button
             "OnAddFilterGame", "OnAddColourGame", // the ReShade and Vibrance pages' one action (owner, 2026-11-28: a rose button)
+            "ExportCommand", // TikTok Studio's one action: Export for TikTok
+            "CompareCommand", // the Quality Checker's one action: Compare
         ];
         var others = new List<string>();
         foreach (var (name, s) in Files("*.xaml"))

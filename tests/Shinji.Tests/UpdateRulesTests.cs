@@ -99,11 +99,14 @@ public static class UpdateRulesTests
         Assert.True(!UpdateRules.WindowBusy(saidBusy: false, askedAt: T0, now: T0.AddSeconds(1)), "said it is free");
     }
 
+    /// <summary>1.0.1's page on the release feed; null while Shinji has no release feed (AppInfo.ReleaseRepository empty: updates off).</summary>
+    static string? GitHubNotes => UpdateRules.Repository.Length == 0 ? null : $"{UpdateRules.Repository}/releases/tag/v1.0.1";
+
     [Test]
     public static void Notes_link_only_for_github()
     {
         Assert.Equal(null, UpdateRules.NotesUrl("1.0.1", localSource: true), "a local folder has no page");
-        Assert.Equal("https://github.com/BasilForge/Shinji/releases/tag/v1.0.1", UpdateRules.NotesUrl("1.0.1", localSource: false), "GitHub");
+        Assert.Equal(GitHubNotes, UpdateRules.NotesUrl("1.0.1", localSource: false), "GitHub (none while Shinji has no release feed)");
     }
 
     [Test]
@@ -204,7 +207,7 @@ public static class UpdateRulesTests
         var service = new UpdateService(updater, seen, localSource: false);
         service.Check(T0).GetAwaiter().GetResult();
         Assert.Equal(UpdateState.Available, service.Status!.State, "available");
-        Assert.Equal("https://github.com/BasilForge/Shinji/releases/tag/v1.0.1", service.Status.NotesUrl, "its notes");
+        Assert.Equal(GitHubNotes, service.Status.NotesUrl, "its notes");
         Assert.True(service.RemindDue(), "to show (the engine waits for no game in front)");
         Assert.True(service.RemindDue(), "still, until it showed");
         service.Reminded();

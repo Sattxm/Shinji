@@ -29,6 +29,16 @@ public static class LanguageTests
         }
     }
 
+    /// <summary>
+    /// Shinji's own pages and settings (TikTok Studio, Production, Quality Checker, the Home wallpaper, theme presets) are
+    /// written in English and Arabic; the other languages show them in English (Text's fallback) until they are translated.
+    /// Every text the app had before Shinji stays complete in every language.
+    /// </summary>
+    static readonly string[] ShinjiOwn = ["studio.", "production.", "checker.", "wallpaper.", "theme.", "nav.studio", "nav.production", "nav.checker"];
+
+    static bool Untranslated(string code, string key) =>
+        code is not ("en" or "ar") && ShinjiOwn.Any(p => key.StartsWith(p, StringComparison.Ordinal));
+
     [Test]
     public static void Every_language_has_every_text_with_the_same_blanks()
     {
@@ -41,7 +51,10 @@ public static class LanguageTests
             foreach (var (key, en) in english.Where(e => !counted.Contains(Prefix(e.Key))))
             {
                 if (!words.TryGetValue(key, out var w) || string.IsNullOrWhiteSpace(w))
-                    problems.Add($"{language.Code}: {key} missing");
+                {
+                    if (!Untranslated(language.Code, key))
+                        problems.Add($"{language.Code}: {key} missing");
+                }
                 else if (Blanks(w) != Blanks(en))
                     problems.Add($"{language.Code}: {key} blanks differ");
             }

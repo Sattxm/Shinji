@@ -73,7 +73,8 @@ public static class UpdateRules
 
     public static bool WindowBusy(bool saidBusy, DateTime askedAt, DateTime now) => saidBusy && now - askedAt < WindowSilence;
 
-    public static string? NotesUrl(string version, bool localSource) => localSource ? null : $"{Repository}/releases/tag/v{version}";
+    public static string? NotesUrl(string version, bool localSource) =>
+        localSource || Repository.Length == 0 ? null : $"{Repository}/releases/tag/v{version}"; // no feed: no page either
 
     /// <summary>
     /// The local update folder named in Shinji's settings folder (testing before publishing), if it exists: development

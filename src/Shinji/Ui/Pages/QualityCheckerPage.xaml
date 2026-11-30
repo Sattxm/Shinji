@@ -37,8 +37,8 @@
                                                 <ColumnDefinition Width="150"/>
                                                 <ColumnDefinition Width="*"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextSecondary}" FontSize="12.5"/>
-                                            <TextBlock Grid.Column="1" Text="{Binding Shown}" TextWrapping="Wrap" FontSize="12.5" FontFamily="{DynamicResource MonoFont}"/>
+                                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextSecondary}" FontSize="13"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Shown}" TextWrapping="Wrap" FontSize="13" FontFamily="{DynamicResource MonoFont}"/>
                                         </Grid>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

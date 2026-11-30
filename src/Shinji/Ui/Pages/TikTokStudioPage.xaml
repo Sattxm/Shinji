@@ -43,7 +43,7 @@
                         <ItemsControl ItemsSource="{Binding SourceLines}" Margin="0,10,0,0">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding}" FontFamily="{DynamicResource MonoFont}" FontSize="12.5" Foreground="{DynamicResource TextSecondary}"
+                                    <TextBlock Text="{Binding}" FontFamily="{DynamicResource MonoFont}" FontSize="13" Foreground="{DynamicResource TextSecondary}"
                                                TextWrapping="Wrap" Margin="0,2"/>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -291,7 +291,7 @@
                                                 <ColumnDefinition Width="*"/>
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Text="{Binding Outcome}" FontFamily="{DynamicResource MonoFont}" FontSize="12" FontWeight="SemiBold"/>
-                                            <TextBlock Grid.Column="1" Text="{Binding Detail}" TextWrapping="Wrap" FontSize="12.5"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Detail}" TextWrapping="Wrap" FontSize="13"/>
                                         </Grid>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

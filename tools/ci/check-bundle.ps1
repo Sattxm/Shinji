@@ -35,8 +35,9 @@ foreach ($f in 'zscale', 'libvmaf', 'tonemap', 'cas', 'tmix', 'mpdecimate', 'box
     if ($flt -notmatch "\s$f\s") { $failures.Add("FFmpeg lacks the filter $f") }
 }
 # A real encode with the CPU encoders (hardware encoders depend on the PC's card; the app tests them at run time).
+# testsrc2 carries no colour tags, so zscale is told what the input is (it refuses to guess).
 $tmp = Join-Path ([IO.Path]::GetTempPath()) "shinji-bundle-check-$PID.mp4"
-$r = Run $ff @('-hide_banner', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=1080x1920:rate=60:duration=1', '-vf', 'zscale=m=709:r=limited,format=yuv420p',
+$r = Run $ff @('-hide_banner', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=1080x1920:rate=60:duration=1', '-vf', 'zscale=min=709:pin=709:tin=709:rin=full:m=709:p=709:t=709:r=limited,format=yuv420p',
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-movflags', '+faststart', $tmp)
 if ($r.Code -ne 0 -or -not (Test-Path $tmp)) { $failures.Add("A test encode failed: $($r.Text)") } else { Remove-Item $tmp }
 

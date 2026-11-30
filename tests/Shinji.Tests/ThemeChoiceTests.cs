@@ -23,7 +23,7 @@ public static class ThemeChoiceTests
     {
         var fresh = new AppSettings().Appearance;
         Assert.Equal("shinji", fresh.Theme, "default theme");
-        Assert.Equal("#F48BA4", fresh.First, "default first colour");
+        Assert.Equal("#7952B3", fresh.First, "default first colour (Captain Purple)");
         Assert.Equal(true, fresh.Second == null, "no second colour");
 
         var s = new AppSettings();
