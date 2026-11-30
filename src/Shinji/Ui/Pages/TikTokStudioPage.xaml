@@ -134,6 +134,22 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Label}" Text="{l:T studio.motionBlurFast}" TextWrapping="Wrap"/>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding MotionBlur}" AutomationProperties.Name="{l:T studio.motionBlurFast}"/>
+                                </Grid>
+                                <Grid Margin="0,10,0,0" Visibility="{Binding RifeAvailable, Converter={StaticResource Vis}}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Label}" Text="{l:T studio.interpolate}" TextWrapping="Wrap"/>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding Interpolate60}" AutomationProperties.Name="{l:T studio.interpolate}"/>
+                                </Grid>
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
                                     <TextBlock Style="{StaticResource Label}" Text="{l:T studio.denoise}"/>
                                     <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding Denoise}" AutomationProperties.Name="{l:T studio.denoise}"/>
                                 </Grid>

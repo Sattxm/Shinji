@@ -28,6 +28,8 @@ public sealed class JobRunner(FfTools tools, IReadOnlyList<EncoderStatus> encode
         var started = DateTime.UtcNow;
         var sw = Stopwatch.StartNew();
         var temps = new List<string>();
+        var notes = new List<string>();
+        string? workDir = null;
         job = job with { State = JobState.Preparing, StartedAt = started, Error = null, ErrorKind = null };
         progress?.Report(JobProgress.Start(JobState.Preparing, "Analysing the source"));
         try
@@ -36,6 +38,31 @@ public sealed class JobRunner(FfTools tools, IReadOnlyList<EncoderStatus> encode
                 throw new SqeException(SqeError.MissingInput, $"The source file is not there any more: {req.SourcePath}");
             var catalog = MethodCatalog.WithOverride(req.MethodsOverridePath, out string? catalogProblem);
             var source = await SourceAnalysis.AnalyzeAsync(req.SourcePath, measureUniqueFrames: false, ct, tools).ConfigureAwait(false);
+
+            // AI interpolation first (RIFE, its own process): the export then encodes once from its lossless result.
+            if (req.InterpolateTo is { } interpolateTo)
+            {
+                var runtime = Ai.RifeRuntime.Find() ?? throw new SqeException(SqeError.ToolMissing,
+                    "AI frame interpolation needs the RIFE runtime (ai\\rife beside Shinji), which is not installed. Nothing was changed.");
+                var asked = catalog.Get(req.MethodId);
+                if (asked.Kind == MethodKind.Remux)
+                    throw new SqeException(SqeError.InvalidRequest, "Turbo keeps the original video, so it cannot add interpolated frames; choose Auto, Safe 60 or Studio.");
+                string methodAfter = asked.Kind == MethodKind.Auto ? asked.Fallback ?? "safe60" : asked.Id;
+                if (interpolateTo.Value > catalog.Get(methodAfter).Params.FpsCap + 0.01)
+                    throw new SqeException(SqeError.InvalidRequest, $"{catalog.Get(methodAfter).Name} delivers at most {catalog.Get(methodAfter).Params.FpsCap:0} fps; interpolating to {interpolateTo.Display} would be thrown away.");
+                var srcRate = Planner.SourceRate(source);
+                workDir = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(req.OutputPath))!, ".shinji-work-" + job.Id);
+                Directory.CreateDirectory(workDir);
+                string intermediate = Path.Combine(workDir, "interpolated.mkv");
+                job = job with { State = JobState.Processing };
+                var interp = await Ai.RifeWorker.InterpolateAsync(tools, runtime, req.SourcePath, source.Media.Video!, req.Trim, req.AudioTrack,
+                    source.Media.Audio.Count > 0, srcRate, interpolateTo, workDir, intermediate,
+                    (f, stage) => progress?.Report(new JobProgress(JobState.Processing, stage, f * 0.5, 0, null, 0, 0, sw.Elapsed, null)), ct).ConfigureAwait(false);
+                notes.Add($"AI interpolation: RIFE {Ai.RifeRuntime.DefaultModel.Replace("rife-", "")}, {srcRate.Display} → {interpolateTo.Display} fps; " +
+                          $"{interp.SourceFrames} real frames became {interp.OutputFrames}; {interp.CutFramesKept} in-between frame(s) at scene cuts were kept as real frames (no morphing between shots).");
+                source = await SourceAnalysis.AnalyzeAsync(intermediate, measureUniqueFrames: false, ct, tools).ConfigureAwait(false);
+                req = req with { SourcePath = intermediate, Trim = null, InterpolateTo = null, TargetFps = interpolateTo, MethodId = methodAfter, AudioTrack = 0 };
+            }
 
             string deliveryTemp = TempPathFor(req.OutputPath, job.Id);
             temps.Add(deliveryTemp);
@@ -50,7 +77,7 @@ public sealed class JobRunner(FfTools tools, IReadOnlyList<EncoderStatus> encode
             var warnings = plan.Warnings.ToList();
             if (catalogProblem != null)
                 warnings.Add(catalogProblem);
-            job = job with { ResolvedMethod = plan.Method.Id, Explanation = plan.Explanation, Warnings = warnings };
+            job = job with { ResolvedMethod = plan.Method.Id, Explanation = [.. notes, .. plan.Explanation], Warnings = warnings };
 
             EnsureDiskSpace(req.OutputPath, plan, source.Media);
             foreach (string folder in temps.Select(Path.GetDirectoryName).Distinct()!)
@@ -64,6 +91,20 @@ public sealed class JobRunner(FfTools tools, IReadOnlyList<EncoderStatus> encode
                 var parser = new ProgressParser(plan.ExpectedDurationSeconds, plan.OutputFps?.Value);
                 string stage = plan.ReencodesVideo ? $"Encoding with {plan.Encoder}" : "Copying the original video";
                 progress?.Report(JobProgress.Start(state, stage));
+                if (step.Blend is { } blend)
+                {
+                    string blurStage = "Blending motion blur and encoding";
+                    var sw2 = Stopwatch.StartNew();
+                    var blurred = await Blur.MotionBlurRunner.RunAsync(tools, blend, (done, total) =>
+                    {
+                        double fraction = total > 0 ? Math.Min(0.999, (double)done / total) : 0;
+                        double fps = sw2.Elapsed.TotalSeconds > 0 ? done / sw2.Elapsed.TotalSeconds : 0;
+                        TimeSpan? remaining = done > 10 && total > done && fps > 0 ? TimeSpan.FromSeconds((total - done) / fps) : null;
+                        progress?.Report(new JobProgress(state, blurStage, fraction, done, total, fps, 0, sw.Elapsed, remaining));
+                    }, ct, RenderPriority).ConfigureAwait(false);
+                    job = job with { Explanation = [.. job.Explanation, $"Motion blur done: {blurred.FramesIn} frames in, {blurred.FramesOut} out; {blurred.Cuts} scene cut(s) detected, nothing blended across them."] };
+                    continue;
+                }
                 var result = await ToolRunner.RunAsync(tools.FFmpeg, step.Args, ct, onStdOutLine: line =>
                 {
                     if (parser.Feed(line))
@@ -119,6 +160,11 @@ public sealed class JobRunner(FfTools tools, IReadOnlyList<EncoderStatus> encode
         {
             foreach (string t in temps)
                 TryDelete(t);
+            if (workDir != null)
+            {
+                try { Directory.Delete(workDir, recursive: true); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
         }
     }
 

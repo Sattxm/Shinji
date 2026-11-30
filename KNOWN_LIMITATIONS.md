@@ -21,8 +21,13 @@ The development environment was a Linux container without GPU or Windows; Wine 9
 - The spec's nine-page navigation. The app still has Kairos's pages; **TikTok Studio, Enhance, Production and Quality
   Checker pages do not exist in the window yet**. The engine behind them exists (SQE + `shinji-sqe` CLI).
 - First-run hardware wizard (spec §37), startup brand reveal (§22), performance modes (§73).
-- Real-ESRGAN, RIFE, supersampling, interpolation-assisted motion blur, Render AI Preview (§50–§54). Only frame-blend
-  reduction of >60 fps footage exists (real temporal blur from recorded frames).
+- Real-ESRGAN upscaling, AI supersampling, Balanced (optical-flow) and High Quality (RIFE-assisted, shutter-weighted)
+  motion blur, Render AI Preview and its cache (§50–§54). **Built:** Fast motion blur (real frames blended with weighting
+  curves and shutter angle, scene-cut protection) and RIFE interpolation (worker process, scene-cut protection, lossless
+  intermediate), both in SQE and offered in TikTok Studio.
+- RIFE on Windows: the release layout must ship `ai\rife\rife-ncnn-vulkan.exe` and `ai\rife\models\rife-v4.6` (MIT);
+  not packaged yet. The runtime needs image sequences: a temporary PNG folder beside the output (roughly 1–3 MB per
+  1080p frame, input + output), deleted after each job. Interpolation is only offered when the runtime is found.
 - Live colour grading in the editor with preview/export parity (§48); SQE supports export-side `eq` and `.cube` LUTs only.
 - Game-specific quality profiles (§64) and gaming grading presets (§49).
 - Benchmark database and controlled retention-test tracking (§69, §70); the metrics and protocol exist.
@@ -48,6 +53,7 @@ The development environment was a Linux container without GPU or Windows; Wine 9
 - **FFmpeg 6.1 abort:** `boxblur` after zscale's float output aborts with heap corruption (`corrupted size vs. prev_size`,
   exit 134). Found by HDR + blurred-background export. SQE now normalises to `yuv420p` after tone mapping; regression
   covered by `Hdr_is_delivered_as_tagged_sdr`.
+- **Engine explanations are English only** (plan lines, validation details); page labels are English and Arabic.
 - **VMAF** is "not measured" with FFmpeg builds lacking libvmaf (the Linux test build). The Windows bundle must include it.
 - **Official TikTok specifications** could not be fetched (network policy); values in TIKTOK_METHODS.md are marked
   "needs verification".

@@ -42,7 +42,8 @@ with the Shinji Quality Engine added as a separate, platform-independent library
 | `Validation/` | `Mp4Boxes` (read-only top-level box reader), `OutputValidator` (every check before promotion), `StreamHashes` (packet and decoded SHA-256) |
 | `Jobs/` | `RenderJob` (immutable snapshot), `ProgressParser` (ffmpeg `-progress`), `JobRunner` (analyse → plan → temp → validate → promote), `RenderQueue` (ordered, reorder/cancel/retry, persisted atomically, interrupted jobs never resumed silently) |
 | `Metrics/` | PSNR, SSIM, VMAF (when libvmaf exists) after aligning size and rate; unique fps |
-| `Blur/` | Weighting curves and shutter-angle sample counts (frame blending) |
+| `Blur/` | Weighting curves, shutter-angle sample counts; `TemporalBlender` (bounded window, fixed-point weights, scene-cut protection); `MotionBlurRunner` (decoder FFmpeg → raw yuv420p → blender → encoder FFmpeg) |
+| `Ai/` | `RifeRuntime` (locate executable and models), `RifeWorker` (scene cuts via FFmpeg scene score, PNG sequence in a temp folder, rife-ncnn-vulkan, cut frames replaced by real frames, lossless x264 QP 0 intermediate) |
 
 `src/Shinji.Quality.Cli` (`shinji-sqe`) exposes the same engine from a terminal. `tests/Shinji.Quality.Tests` runs it
 against a real FFmpeg with synthetic clips.

@@ -7,7 +7,8 @@ no libvmaf, no usable hardware encoders).
 
 | Suite | Command | Result |
 |---|---|---|
-| Shinji Quality Engine | `dotnet test tests/Shinji.Quality.Tests -c Release` | **70 passed, 0 failed** (≈30 s) |
+| Shinji Quality Engine | `dotnet test tests/Shinji.Quality.Tests -c Release` (with `SHINJI_RIFE_EXE`, `SHINJI_RIFE_MODELS`, `VK_ICD_FILENAMES` set to the RIFE build and lavapipe) | **81 passed, 0 failed, 0 skipped** (≈50 s) |
+| Same, without the RIFE runtime | — | the 3 RIFE tests are reported **Skipped** (verified), never passed |
 | Shinji app build (Windows target) | `dotnet build src/Shinji/Shinji.csproj -c Release -p:EnableWindowsTargeting=true` | **Succeeded, 0 warnings, 0 errors** |
 | Upstream Kairos build (baseline) | same, on the unmodified clone | Succeeded, 0 warnings, 0 errors |
 | Shinji app tests (`tests/Shinji.Tests`, Windows-only) | — | **Not run** (needs Windows) |
@@ -35,6 +36,19 @@ start, a 20 s clip (cancellation), and random bytes (corrupt).
 - Units: H.264 levels, per-family rate control, blur weights and shutter samples, NTSC rationals, method catalog
   (fallback rules, experimental gating, rejected techniques, broken override ignored), progress/ETA parsing, promotion
   never overwrites, composition filters, filter path escaping.
+
+### Enhancement (added after the first run)
+
+- Motion blur (unit): static pixels unchanged; with cut protection two shots are never mixed (and without it they are);
+  motion averaged over the window ((0+60+0)/3 = 20); decimation 2 halves the frame count.
+- Motion blur (export): 144 fps → 60 fps with a 360° shutter, valid and measured 60 fps; in-place blur at 60 fps valid and
+  different from the unblurred export (PSNR 10–45 dB); a hard cut between two different patterns is detected (1–3 cuts)
+  and not blended across; Turbo refused when blur is on.
+- RIFE (real inference, rife-ncnn-vulkan built from source, run on lavapipe CPU Vulkan): 30 → 60 fps export valid with
+  **> 50 unique fps** (repeated frames would give ~30); at a hard cut, in-between frames are kept as real frames; genuine
+  60 fps is refused for re-interpolation; the image-sequence work folder is deleted afterwards.
+- RIFE quality check outside the suite: given frames 20 and 22 of a 60 fps pattern, RIFE v4.6's middle frame scored
+  **26.06 dB** PSNR against the real frame 21, versus 24.86 dB for a 50/50 blend and 22.23 dB for repeating frame 20.
 
 ### Defect found by the suite
 

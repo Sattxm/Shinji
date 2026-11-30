@@ -208,10 +208,38 @@ public sealed class TikTokStudioViewModel : INotifyPropertyChanged, IDisposable
     public string EstimatedSize { get; private set; } = "";
     public string MethodStatus { get; private set; } = "";
 
-    /// <summary>Honest: there is no AI enhancement engine in this build yet (milestone 4).</summary>
-    public string AiStatus => App.Text.Get("studio.aiNotYet");
+    /// <summary>RIFE interpolation is offered only where its runtime is installed beside Shinji (ai\rife); AI upscaling is not built yet.</summary>
+    public bool RifeAvailable { get; } = Quality.Ai.RifeRuntime.Find() != null;
 
-    public string MotionBlurStatus => BlendHighFps ? App.Text.Get("studio.blurBlend") : App.Text.Get("studio.blurOff");
+    public string AiStatus => RifeAvailable
+        ? (Interpolate60 ? App.Text.Get("studio.aiRifeOn") : App.Text.Get("studio.aiRifeReady"))
+        : App.Text.Get("studio.aiNotYet");
+
+    public string MotionBlurStatus => MotionBlur ? App.Text.Get("studio.blurFast") : BlendHighFps ? App.Text.Get("studio.blurBlend") : App.Text.Get("studio.blurOff");
+
+    /// <summary>Fast motion blur: real frames blended (never across cuts).</summary>
+    public bool MotionBlur
+    {
+        get;
+        set
+        {
+            field = value;
+            Raise();
+            Replan();
+        }
+    }
+
+    /// <summary>RIFE to 60 fps (only offered with the runtime installed; refused for clips that already have 60).</summary>
+    public bool Interpolate60
+    {
+        get;
+        set
+        {
+            field = value && RifeAvailable;
+            RaiseMany(nameof(Interpolate60), nameof(AiStatus));
+            Replan();
+        }
+    }
 
     // ------------------------------------------------------------------ job
 
@@ -380,6 +408,8 @@ public sealed class TikTokStudioViewModel : INotifyPropertyChanged, IDisposable
             HighFps = BlendHighFps ? HighFpsHandling.Blend : HighFpsHandling.Drop,
             Sharpen = Sharpen,
             Denoise = Denoise,
+            MotionBlur = MotionBlur ? new Quality.Blur.MotionBlurOptions() : null,
+            InterpolateTo = Interpolate60 ? new Rational(60, 1) : null,
             MethodsOverridePath = Path.Combine(Settings.SettingsStore.AppDataDir, "methods-update.json"),
         };
     }
@@ -399,8 +429,18 @@ public sealed class TikTokStudioViewModel : INotifyPropertyChanged, IDisposable
         {
             var req = BuildRequest(OutputPathFor());
             var catalog = MethodCatalog.WithOverride(req.MethodsOverridePath, out string? overrideProblem);
+            if (req.InterpolateTo is { } to)
+            {
+                // RIFE runs first; the plan shown is the export that follows it (from the interpolated frames).
+                if (to.Value <= Planner.SourceRate(_report).Value * 1.001)
+                    throw new SqeException(SqeError.InvalidRequest, App.Text.Get("studio.alreadyFps"));
+                req = req with { InterpolateTo = null, MethodId = catalog.Get(req.MethodId).Kind == MethodKind.Auto ? "safe60" : req.MethodId };
+                PlanWarnings.Add(App.Text.Get("studio.rifeNote"));
+            }
             string? master = catalog.Get(req.MethodId).Kind == MethodKind.Master ? JobRunner.DefaultMasterPath(req.OutputPath) : null;
             var plan = Planner.Plan(req with { MasterOutputPath = master }, _report, _encoders, catalog, req.OutputPath, master);
+            if (Interpolate60)
+                PlanLines.Add(App.Text.Get("studio.rifeLine"));
             foreach (string l in plan.Explanation)
                 PlanLines.Add(l);
             foreach (string w in plan.Warnings)

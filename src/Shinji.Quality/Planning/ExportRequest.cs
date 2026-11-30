@@ -116,9 +116,16 @@ public sealed record ExportRequest
     public string? PreferredEncoder { get; init; }
     public bool PreferHardware { get; init; } = true;
     public string? MethodsOverridePath { get; init; }
+    /// <summary>Temporal motion blur (Fast mode: real frames blended, never across cuts). Null: off.</summary>
+    public Blur.MotionBlurOptions? MotionBlur { get; init; }
+    /// <summary>
+    /// AI frame interpolation (RIFE) to this rate before the export. Null: off. Refused when the source already has this
+    /// rate or more (genuine motion is never re-invented), and when no RIFE runtime is installed.
+    /// </summary>
+    public Rational? InterpolateTo { get; init; }
 
     /// <summary>Whether the picture itself changes (then the video must be re-encoded; Turbo cannot be used).</summary>
     public bool ChangesPixels(MediaInfo media) =>
         Composition is { } c && !(media.Video is { } v && c.Width == v.DisplayWidth && c.Height == v.DisplayHeight && c.Mode is FitMode.Fill or FitMode.Fit)
-        || Grade is { IsIdentity: false } || Sharpen > 0 || Denoise;
+        || Grade is { IsIdentity: false } || Sharpen > 0 || Denoise || MotionBlur != null || InterpolateTo != null;
 }

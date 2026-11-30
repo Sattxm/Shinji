@@ -13,8 +13,14 @@ history has every one, starting from the unmodified upstream import.
   validation before promotion (structure, fast start, codec/profile/level, size, colour tags, measured fps, CFR, audio,
   duration, full decode, Turbo packet SHA-256), immutable jobs with real progress/ETA and cancellation, persistent
   render queue, PSNR/SSIM/VMAF metrics.
+- **TikTok Studio page** in the window, wired to SQE (method, framing, options, plan explanation, queue progress,
+  validation checks, official upload links).
+- **Fast motion blur** (spec §53): real frames blended with equal/pyramid/Gaussian/vegas weights, shutter angle for
+  high-frame-rate sources, scene-cut protection; HUD-like static pixels stay sharp.
+- **RIFE frame interpolation** (spec §52): rife-ncnn-vulkan worker, v4 models, scene-cut protection, lossless
+  intermediate; refuses to re-interpolate genuine motion.
 - `shinji-sqe` command-line tool (probe, encoders, methods, plan, export, validate, compare).
-- 70 automated SQE tests against real FFmpeg.
+- 81 automated SQE tests against real FFmpeg (3 of them run real RIFE inference when the runtime is installed).
 - Original branding: mark, wordmark, app/installer/tray icons (16–256 px), installer wizard art.
 - Themes: Captain Purple (default), Captain Gold, Obsidian, selectable live from General → Theme.
 - Home wallpaper: import a local image (copied into Shinji's data folder), subject side, opacity, brightness; shown in

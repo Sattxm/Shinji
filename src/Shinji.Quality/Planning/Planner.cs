@@ -8,7 +8,11 @@ using Shinji.Quality.Probe;
 namespace Shinji.Quality.Planning;
 
 /// <summary>One tool run of a plan (arguments passed one by one; never a shell string).</summary>
-public sealed record PlanStep(string Name, IReadOnlyList<string> Args, bool ReportsProgress);
+public sealed record PlanStep(string Name, IReadOnlyList<string> Args, bool ReportsProgress)
+{
+    /// <summary>A motion-blur pass (decoder → blender → encoder) instead of one FFmpeg run.</summary>
+    public Blur.BlendSpec? Blend { get; init; }
+}
 
 /// <summary>What one output must be once written, checked before it replaces anything (spec §77).</summary>
 public sealed record OutputExpectation
@@ -117,6 +121,23 @@ public static class Planner
             throw new SqeException(SqeError.InvalidRequest, "Sharpening must be between 0 and 1.");
     }
 
+    /// <summary>
+    /// The source's real frame rate: measured from packet timestamps, expressed as the container's exact rate when that
+    /// agrees (60000/1001 stays exact), else the measured rate rounded (variable-rate sources).
+    /// </summary>
+    public static Rational SourceRate(SourceReport source)
+    {
+        var v = source.Media.Video ?? throw new SqeException(SqeError.UnsupportedInput, "The file has no video stream.");
+        double measured = source.Timing?.MeasuredFps is > 0 and var m ? m : v.AverageFps.Value;
+        bool constant = source.Timing?.IsConstant ?? true;
+        Rational rate = constant && v.NominalFps.IsValid && Math.Abs(v.NominalFps.Value - measured) < Math.Max(0.5, measured * 0.01)
+            ? v.NominalFps
+            : Rational.FromDouble(Math.Round(measured));
+        if (constant && v.AverageFps.IsValid && Math.Abs(v.AverageFps.Value - measured) < Math.Abs(rate.Value - measured))
+            rate = v.AverageFps;
+        return rate;
+    }
+
     public static bool SamePath(string a, string b) =>
         string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
@@ -168,6 +189,79 @@ public static class Planner
         if (req.Denoise)
             what.Add("denoising is applied");
         return string.Join(", ", what);
+    }
+
+    /// <summary>
+    /// The motion-blur plan: FFmpeg decodes, normalises colour and timing and composes at the output size, writing raw
+    /// frames; the blender averages them (never across cuts); a second FFmpeg sharpens if asked, encodes, adds the audio and
+    /// writes the MP4. One lossy encode, as every other path.
+    /// </summary>
+    static ProcessingPlan PlanBlurPass(ExportRequest req, SourceReport source, QualityMethod method, QualityMethod requested,
+        List<string> explain, List<string> warnings, string writePath, VideoStreamInfo v, List<string> input, double duration,
+        Rational target, string? normalize, List<string> color, string compose, int outW, int outH, VideoCodec codec,
+        VideoEncodeSettings settings, RateControl rate, Blur.MotionBlurOptions blur, int decimation, int samples, bool hasAudio, int audioKbps)
+    {
+        string decodeGraph = FilterGraph.Build(new GraphSpec
+        {
+            Video = v, ColorFilters = color, NormalizeToCfr = normalize, Reduce = null, Denoise = req.Denoise,
+            ComposeFilters = compose, GradeFilters = FilterGraph.Grade(req.Grade), Sharpen = 0, OutW = outW, OutH = outH,
+        });
+        var decoder = new List<string> { "-hide_banner", "-v", "error", "-nostats" };
+        decoder.AddRange(input);
+        decoder.AddRange(["-filter_complex", decodeGraph, "-map", "[vout]", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"]);
+
+        var encoder = new List<string> { "-hide_banner", "-v", "error", "-nostats", "-n",
+            "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", $"{outW}x{outH}", "-framerate", target.ToString(), "-i", "pipe:0" };
+        if (hasAudio)
+        {
+            encoder.AddRange(input.Where(a => a != "-i" && a != req.SourcePath)); // the same trim for the audio
+            encoder.AddRange(["-i", req.SourcePath]);
+        }
+        if (req.Sharpen > 0)
+            encoder.AddRange(["-vf", $"cas=strength={F(Math.Clamp(req.Sharpen, 0, 1))},format=yuv420p"]);
+        encoder.AddRange(["-map", "0:v:0"]);
+        if (hasAudio)
+            encoder.AddRange(["-map", $"1:a:{req.AudioTrack}"]);
+        encoder.AddRange(EncoderArgs.Build(settings, outW, outH, target.Value));
+        encoder.AddRange(["-fps_mode", "cfr", "-r", target.ToString(),
+            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]);
+        if (hasAudio)
+            encoder.AddRange(AudioEncode(audioKbps));
+        encoder.AddRange(ContainerTail(req, writePath));
+
+        var config = new Blur.BlendConfig(outW, outH, decimation, samples, blur.Weighting, blur.SceneCutProtection ? 0.12 : 0);
+        long expectedFrames = (long)Math.Round(duration * target.Value);
+        explain.Add($"Motion blur (Fast): {samples} real frame(s) blended into each output frame " +
+                    (decimation > 1 ? $"({F(blur.ShutterAngle)}° shutter)" : "(in place)") +
+                    $", {blur.Weighting} weights{(blur.SceneCutProtection ? ", never across scene cuts" : "")}. Static areas such as a HUD stay sharp; very fast motion can show ghosting.");
+        explain.Add($"Encoder: {settings.Encoder.DisplayName}, " + (rate.Quality is { } q ? $"constant quality {F(q)}{(rate.MaxKbps is { } mx ? $" capped at {mx / 1000.0:0.#} Mbit/s" : "")}" : $"{rate.AverageKbps / 1000.0:0.#} Mbit/s") + ".");
+        explain.Add(hasAudio ? $"Audio: track {req.AudioTrack + 1} encoded to AAC-LC {audioKbps} kbit/s, 48 kHz stereo." : "Audio: none in the source.");
+        explain.Add("Container: MP4 with its index at the front (fast start)" + (req.StripMetadata ? "; editing tags removed." : "."));
+        var spec = new Blur.BlendSpec(decoder, encoder, config, expectedFrames);
+        return new ProcessingPlan
+        {
+            Method = method,
+            RequestedMethodId = requested.Id,
+            Explanation = explain,
+            Warnings = warnings,
+            Steps = [new PlanStep("motion-blur", decoder, ReportsProgress: true) { Blend = spec }],
+            Outputs =
+            [
+                new OutputExpectation
+                {
+                    WritePath = writePath, Role = "delivery", VideoCodec = codec switch { VideoCodec.Hevc => "hevc", VideoCodec.Av1 => "av1", _ => "h264" },
+                    Width = outW, Height = outH, Fps = target, ExpectAudio = hasAudio, ExpectedDurationSeconds = duration,
+                    DurationTolerance = Math.Max(2 / target.Value * Math.Max(1, decimation), 0.1),
+                    RequireBt709 = true, RequireCfr = true, RequireH264High = codec == VideoCodec.H264, RequireAac48k = hasAudio,
+                },
+            ],
+            ExpectedDurationSeconds = duration,
+            ReencodesVideo = true,
+            OutputFps = target,
+            OutputWidth = outW,
+            OutputHeight = outH,
+            Encoder = settings.Encoder.Name,
+        };
     }
 
     static string StatusText(MethodStatus s) => s switch
@@ -286,13 +380,8 @@ public static class Planner
         var (input, _, duration) = InputArgs(req, media);
 
         // Frame rate: the source's own, never raised by repeating frames, capped by the method.
-        double measured = source.Timing?.MeasuredFps is > 0 and var m ? m : v.AverageFps.Value;
         bool constant = source.Timing?.IsConstant ?? true;
-        Rational srcRate = constant && v.NominalFps.IsValid && Math.Abs(v.NominalFps.Value - measured) < Math.Max(0.5, measured * 0.01)
-            ? v.NominalFps
-            : Rational.FromDouble(Math.Round(measured));
-        if (constant && v.AverageFps.IsValid && Math.Abs(v.AverageFps.Value - measured) < Math.Abs(srcRate.Value - measured))
-            srcRate = v.AverageFps;
+        Rational srcRate = SourceRate(source);
         Rational target = req.TargetFps ?? srcRate;
         if (target.Value > srcRate.Value * 1.001)
             throw new SqeException(SqeError.InvalidRequest,
@@ -301,9 +390,29 @@ public static class Planner
             target = Rational.FromDouble(p.FpsCap);
         string? normalize = constant ? null : $"{srcRate}";
         string? reduce = null;
-        if (target.Value < srcRate.Value * 0.999)
+        var blur = req.MotionBlur;
+        int blurDecimation = 1, blurSamples = 1;
+        if (blur != null)
+        {
+            blur.Validate();
+            if (method.Kind == MethodKind.Master)
+                throw new SqeException(SqeError.InvalidRequest, "Motion blur with Maximum Quality is not available yet; use Studio or Safe 60.");
+            // The blender decimates: it needs a whole number of source frames per output frame (144 → 120 first, then 2 → 1).
+            blurDecimation = Math.Max(1, (int)Math.Floor(srcRate.Value / target.Value + 1e-6));
+            var blendRate = new Rational(target.Num * blurDecimation, target.Den);
+            if (!constant || Math.Abs(blendRate.Value - srcRate.Value) > 0.001)
+                normalize = blendRate.ToString();
+            blurSamples = blurDecimation > 1
+                ? Blur.BlurWeights.SamplesForShutter(blendRate.Value, target.Value, blur.ShutterAngle)
+                : blur.InPlaceFrames;
+        }
+        else if (target.Value < srcRate.Value * 0.999)
             reduce = req.HighFps == HighFpsHandling.Blend ? FrameRateReduction.Blend(srcRate.Value, target) : FrameRateReduction.Drop(target);
-        explain.Add(reduce == null
+        if (blur != null)
+            explain.Add(blurDecimation > 1
+                ? $"Frame rate: {srcRate.Display} → {target.Display} fps by the motion-blur pass ({blurDecimation} source frames per output frame)."
+                : $"Frame rate: {target.Display} fps kept{(constant ? "" : " and made constant")}.");
+        else explain.Add(reduce == null
             ? $"Frame rate: {target.Display} fps kept{(constant ? "" : " and made constant (the source's timing was uneven)")}."
             : $"Frame rate: {srcRate.Display} → {target.Display} fps by {(req.HighFps == HighFpsHandling.Blend ? "blending the frames each output frame covers (natural motion blur from real frames)" : "keeping evenly spaced frames")}.");
         if (target.Value > 60.01)
@@ -372,6 +481,9 @@ public static class Planner
                     $"{(settings.Preset != null ? $", preset {settings.Preset}" : "")}, keyframe every {F(p.KeyframeSeconds)} s{(settings.DarkSceneBias ? ", dark-scene aware quantisation" : "")}.");
 
         bool hasAudio = media.Audio.Count > 0;
+        if (blur != null)
+            return PlanBlurPass(req, source, method, requested, explain, warnings, writePath, v, input, duration, target, normalize, color, compose,
+                outW, outH, codec, settings, rate, blur, blurDecimation, blurSamples, hasAudio, p.AudioKbps);
         var args = Head();
         args.AddRange(input);
         args.AddRange(["-filter_complex", graph]);

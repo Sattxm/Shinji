@@ -26,6 +26,7 @@ shinji-sqe — Shinji Quality Engine
 options: --method auto|turbo|safe60|studio|max|lab.*   --vertical 1080|1440|2160
          --fit fill|fit|blur   --focus-x 0..1   --trim START[:END]   --fps N   --blend
          --sharpen 0..1   --denoise   --track N   --encoder NAME   --cpu   --master PATH
+         --blur [--shutter DEG] [--blur-frames N] [--no-cut-protection]   --interpolate FPS (RIFE)
 """;
 
 if (args.Length == 0 || args[0] is "-h" or "--help")
@@ -179,6 +180,15 @@ ExportRequest BuildRequest()
         AudioTrack = Opt("--track") is { } tr ? int.Parse(tr, CultureInfo.InvariantCulture) - 1 : 0,
         PreferredEncoder = Opt("--encoder"),
         PreferHardware = !args.Contains("--cpu"),
+        MotionBlur = args.Contains("--blur")
+            ? new Shinji.Quality.Blur.MotionBlurOptions
+            {
+                ShutterAngle = Opt("--shutter") is { } sh ? D(sh) : 180,
+                InPlaceFrames = Opt("--blur-frames") is { } bf ? int.Parse(bf, CultureInfo.InvariantCulture) : 3,
+                SceneCutProtection = !args.Contains("--no-cut-protection"),
+            }
+            : null,
+        InterpolateTo = Opt("--interpolate") is { } ip ? Rational.FromDouble(D(ip)) : null,
     };
 }
 

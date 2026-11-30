@@ -33,8 +33,10 @@ anything only compiled is marked so.
 - [x] Validation before promotion; atomic, never-overwrite output.
 - [x] Benchmark candidates via the CLI (`plan`/`export` per method) and metrics (`compare`).
 - [x] 70 automated tests against real FFmpeg.
-- [ ] Basic TikTok Studio page in the window (next).
-- [ ] Official browser upload workflow buttons (open upload page, open folder, copy path, copy caption).
+- [x] Basic TikTok Studio page in the window (compiled; not seen running): measured source, recommendations, method,
+      framing, advanced options, plan explanation, queue progress, validation checks.
+- [x] Official browser upload workflow: open video, show in folder, copy path, open TikTok upload / TikTok Studio.
+      (Caption drafts and copy caption not yet.)
 - [ ] Bundle a pinned FFmpeg build (`tools/get-ffmpeg.ps1`).
 
 ## Milestone 3 — Library and Editor: **inherited from Kairos, not yet extended**
@@ -42,11 +44,17 @@ anything only compiled is marked so.
 Kairos already has a library, player, Simple and Advanced editors, 9:16, captions and overlays. Shinji-specific work
 (After-Effects-style preview zoom/pan/pixel inspection, comparison views) not started.
 
-## Milestone 4 — AI and professional enhancement: **groundwork only**
+## Milestone 4 — AI and professional enhancement: **in progress**
 
-- [x] Frame-blend reduction of >60 fps footage (real temporal blur), weighting curves, shutter-angle sample counts.
+- [x] Fast motion blur: C# temporal blender between two FFmpeg processes (weighting curves, shutter angle, decimation,
+      scene-cut protection, static pixels preserved); tested.
+- [x] RIFE interpolation worker (rife-ncnn-vulkan as a separate process, v4.6 model, scene-cut protection, lossless
+      intermediate, one final lossy encode); **genuinely run and measured** on CPU Vulkan.
+- [ ] Package RIFE for Windows (`ai\rife`), GPU selection UI, VRAM handling.
+- [ ] Real-ESRGAN worker (models from the official release with SHA-256), supersampling evaluation.
+- [ ] Balanced/High Quality blur (optical flow; RIFE-assisted shutter sampling).
 - [ ] Live grading engine with preview/export parity; gaming presets.
-- [ ] Real-ESRGAN and RIFE workers (ncnn-vulkan), supersampling, interpolation-assisted blur, Render AI Preview, cache.
+- [ ] Render AI Preview with dependency-aware cache.
 
 ## Milestone 5 — Advanced TikTok functionality: **partly in the engine**
 

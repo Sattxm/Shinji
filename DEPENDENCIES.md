@@ -55,7 +55,7 @@ pinned by size and SHA-256. Mirror it on Shinji's own release page before public
 | Component | Pin | Licence | Notes |
 |---|---|---|---|
 | realesrgan-ncnn-vulkan | source `37026f4` (or release v0.2.5.0) | MIT | Executable worker; models (realesrgan-x4plus, realesr-animevideov3) from the official release, BSD-3-Clause, SHA-256 to record |
-| rife-ncnn-vulkan | source `a7532fc` | MIT | Models v4 / v4.6 are in its git tree |
+| rife-ncnn-vulkan | source `a7532fc3f9f8f008cd6eecd6f2ffe2a9698e0cf7`, submodules ncnn `b4ba207`, glslang `86ff4bc`, libwebp `5abb558` | MIT (ncnn BSD-3-Clause) | **Built from source and run** in development (CMake, Vulkan headers 1.3.275, glslang 15.1). Models v4 / v4.6 are in its git tree. Found via `SHINJI_RIFE_EXE` / `SHINJI_RIFE_MODELS` or `ai\rife` beside the program |
 | ncnn | as submodule of the above | BSD-3-Clause | |
 
 Each model package must list source URL, version, size, SHA-256, licence and installation status before shipping.
