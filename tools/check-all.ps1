@@ -1,36 +1,36 @@
 #Requires -Version 7
 # Every self-test and measure in Program.cs, hidden and muted, against a build folder (a stage copy with the new
-# Kairos.dll). They talk to a pipe of their own (KAIROS_PIPE), never the running Kairos, except --perf startup, which
+# Shinji.dll). They talk to a pipe of their own (SHINJI_PIPE), never the running Shinji, except --perf startup, which
 # reads the running engine's status as the baseline did. Writes <Out>\summary.txt: one line per check.
 #   -SelfTests  every --selftest-* command (scenes, recording, screenshot, sound, share, sites, accounts, preview...)
 #   -Matrix     clips recorded in each mode with each encoder, each checked with tools\mp4info.py
 #   -Perf       every --perf command (three runs of the measured ones)
 # Every step that opens a window runs on a Windows desktop of its own (run-hidden.ps1 -OwnDesktop): someone games and
 # records on this PC, and Windows pulls an off-screen window's pop-ups onto the screen. Captures stay on the real desktop.
-# -Build holds a development Kairos.dll (`dotnet build`'s, with DEV_TOOLS), never release.ps1's published stage, which
+# -Build holds a development Shinji.dll (`dotnet build`'s, with DEV_TOOLS), never release.ps1's published stage, which
 # has none of these modes.
-# Usage: check-all.ps1 -Build <folder with Kairos.exe> -Out <folder> [-SelfTests] [-Matrix] [-Perf]
+# Usage: check-all.ps1 -Build <folder with Shinji.exe> -Out <folder> [-SelfTests] [-Matrix] [-Perf]
 param(
     [Parameter(Mandatory)][string]$Build,
     [Parameter(Mandatory)][string]$Out,
     [switch]$SelfTests,
     [switch]$Matrix,
     [switch]$Perf,
-    [string]$Fixtures = (Join-Path $PSScriptRoot '..\tests\Kairos.Tests\bin\Debug\net10.0-windows\win-x64\Fixtures\Share')
+    [string]$Fixtures = (Join-Path $PSScriptRoot '..\tests\Shinji.Tests\bin\Debug\net10.0-windows\win-x64\Fixtures\Share')
 )
 . (Join-Path $PSScriptRoot 'parked-player.ps1')
-$exe = Join-Path $Build 'Kairos.exe'
+$exe = Join-Path $Build 'Shinji.exe'
 $run = Join-Path $PSScriptRoot 'run-hidden.ps1'
 $mp4info = Join-Path $PSScriptRoot 'mp4info.py'
 $Fixtures = (Resolve-Path $Fixtures).Path
 $clip = Join-Path $Fixtures 'clip-h264.mp4'
 New-Item -ItemType Directory -Force $Out | Out-Null
 $summary = Join-Path $Out 'summary.txt'
-Add-Content $summary "== Kairos checks $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
+Add-Content $summary "== Shinji checks $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
 
 Add-Type @'
 using System; using System.Runtime.InteropServices;
-public static class KairosCheckFront {
+public static class ShinjiCheckFront {
   [StructLayout(LayoutKind.Sequential)] public struct Rect { public int L, T, R, B; }
   [StructLayout(LayoutKind.Sequential)] public struct MonitorInfo { public int Size; public Rect Monitor, Work; public uint Flags; }
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
@@ -48,15 +48,15 @@ public static class KairosCheckFront {
 # window could take its focus), so such a check is skipped. A game: a window covering its whole screen in front (not
 # Windows' own), or a process from a game library.
 function Get-RunningGame {
-    $window = [KairosCheckFront]::GetForegroundWindow()
-    $id = 0; [void][KairosCheckFront]::GetWindowThreadProcessId($window, [ref]$id)
+    $window = [ShinjiCheckFront]::GetForegroundWindow()
+    $id = 0; [void][ShinjiCheckFront]::GetWindowThreadProcessId($window, [ref]$id)
     $front = Get-Process -Id $id -ErrorAction SilentlyContinue
-    $rect = New-Object KairosCheckFront+Rect; [void][KairosCheckFront]::GetWindowRect($window, [ref]$rect)
-    $screen = New-Object KairosCheckFront+MonitorInfo; $screen.Size = 40
-    [void][KairosCheckFront]::GetMonitorInfo([KairosCheckFront]::MonitorFromWindow($window, 2), [ref]$screen)
+    $rect = New-Object ShinjiCheckFront+Rect; [void][ShinjiCheckFront]::GetWindowRect($window, [ref]$rect)
+    $screen = New-Object ShinjiCheckFront+MonitorInfo; $screen.Size = 40
+    [void][ShinjiCheckFront]::GetMonitorInfo([ShinjiCheckFront]::MonitorFromWindow($window, 2), [ref]$screen)
     $m = $screen.Monitor
-    $class = New-Object System.Text.StringBuilder 256; [void][KairosCheckFront]::GetClassName($window, $class, 256)
-    $framed = [KairosCheckFront]::IsZoomed($window) -and (([KairosCheckFront]::GetWindowLong($window, -16) -band 0x00C00000) -eq 0x00C00000)
+    $class = New-Object System.Text.StringBuilder 256; [void][ShinjiCheckFront]::GetClassName($window, $class, 256)
+    $framed = [ShinjiCheckFront]::IsZoomed($window) -and (([ShinjiCheckFront]::GetWindowLong($window, -16) -band 0x00C00000) -eq 0x00C00000)
     $full = -not $framed -and $class.ToString() -notin 'Progman', 'WorkerW', 'Shell_TrayWnd' -and
         $rect.L -le $m.L -and $rect.T -le $m.T -and $rect.R -ge $m.R -and $rect.B -ge $m.B
     if ($full -and $front -and $front.ProcessName -notin 'explorer', 'ShellExperienceHost', 'LockApp', 'SearchHost', 'StartMenuExperienceHost') { return $front.ProcessName }
@@ -75,7 +75,7 @@ function Check([string]$Name, [string[]]$Arguments, [string]$Pattern = 'exit=|FA
     $data = Join-Path $Out "$Name-data"
     New-Item -ItemType Directory -Force $data | Out-Null
     if ($Prepare) { & $Prepare $data }
-    if ($RealPipe) { Remove-Item Env:KAIROS_PIPE -ErrorAction SilentlyContinue } else { $env:KAIROS_PIPE = "KairosCheck$PID" }
+    if ($RealPipe) { Remove-Item Env:SHINJI_PIPE -ErrorAction SilentlyContinue } else { $env:SHINJI_PIPE = "ShinjiCheck$PID" }
     $started = Get-Date
     # A window (settings, editor, toast, sign-in page) opens on a desktop of its own: never on the user's screen.
     & $run -Exe $exe -Arguments $Arguments -Out $log -DataDir $data -TimeoutSec 400 -OwnDesktop:($OwnDesktop -or $Arguments[0] -eq '--perf')
@@ -129,39 +129,39 @@ if ($SelfTests) {
     }
     # A game that refuses the hook: a few helpers, one at a time, then the screen records it.
     foreach ($scene in 'screen-refused') {
-        $a = Start-RefusingGame -Title 'Kairos refused test'
-        try { $null = Check "selftest-scene-$scene" @('--selftest-scene', $scene, 'Kairos refused test:Static:pwsh.exe') 'exit=|FAIL|scene ' }
+        $a = Start-RefusingGame -Title 'Shinji refused test'
+        try { $null = Check "selftest-scene-$scene" @('--selftest-scene', $scene, 'Shinji refused test:Static:pwsh.exe') 'exit=|FAIL|scene ' }
         finally { if ($a -and -not $a.HasExited) { $a.Kill($true) } }
     }
     # Under Windows HDR: a 10-bit game goes to the screen copy.
-    $a = Start-TenBitGame -Title 'Kairos ten bit test'
-    try { $null = Check 'selftest-scene-screen-hdr' @('--selftest-scene', 'screen-hdr', 'Kairos ten bit test:Static:pwsh.exe') 'exit=|FAIL|scene ' }
+    $a = Start-TenBitGame -Title 'Shinji ten bit test'
+    try { $null = Check 'selftest-scene-screen-hdr' @('--selftest-scene', 'screen-hdr', 'Shinji ten bit test:Static:pwsh.exe') 'exit=|FAIL|scene ' }
     finally { if ($a -and -not $a.HasExited) { $a.Kill($true) } }
     # A game's scRGB picture (in-game HDR scRGB, as Cyberpunk 2077's) is recorded, not black: 1.1.2 left libobs's video
     # levels at 0 and divided it by zero (a user's ticket, 2026-11-22).
-    $a = Start-TenBitGame -Title 'Kairos scrgb test' -Format 10
-    try { $null = Check 'selftest-scene-screen-game-scrgb' @('--selftest-scene', 'screen-game', 'Kairos scrgb test:Static:pwsh.exe') 'exit=|FAIL|scene |hooked game' }
+    $a = Start-TenBitGame -Title 'Shinji scrgb test' -Format 10
+    try { $null = Check 'selftest-scene-screen-game-scrgb' @('--selftest-scene', 'screen-game', 'Shinji scrgb test:Static:pwsh.exe') 'exit=|FAIL|scene |hooked game' }
     finally { if ($a -and -not $a.HasExited) { $a.Kill($true) } }
     # A hooked game: the screen under it is not copied, and is again (no black frame) the moment the game closes.
     foreach ($scene in 'screen-game', 'apps-game') {
-        $a = Start-ParkedPlayer -Title 'Kairos hook test'
-        try { $null = Check "selftest-scene-$scene-hook" @('--selftest-scene', $scene, 'Kairos hook test:SDL_app:ffplay.exe') 'exit=|FAIL|scene |hooked game' }
+        $a = Start-ParkedPlayer -Title 'Shinji hook test'
+        try { $null = Check "selftest-scene-$scene-hook" @('--selftest-scene', $scene, 'Shinji hook test:SDL_app:ffplay.exe') 'exit=|FAIL|scene |hooked game' }
         finally { if ($a -and -not $a.HasExited) { $a.Kill($true) } }
     }
-    $copy = Join-Path $Out 'kairosappb.exe'
+    $copy = Join-Path $Out 'shinjiappb.exe'
     $ffplay = Get-Item (Get-Command ffplay).Source
     Copy-Item ($ffplay.ResolvedTarget ?? $ffplay.FullName) $copy -Force
-    $a = Start-ParkedPlayer -Title 'Kairos app A'
-    $b = Start-ParkedPlayer -Title 'Kairos app B' -Source 'color=c=red:size=640x360:rate=30' -Exe $copy
-    try { $null = Check 'selftest-scene-apps' @('--selftest-scene', 'apps', 'Kairos app A:SDL_app:ffplay.exe|Kairos app B:SDL_app:kairosappb.exe') }
+    $a = Start-ParkedPlayer -Title 'Shinji app A'
+    $b = Start-ParkedPlayer -Title 'Shinji app B' -Source 'color=c=red:size=640x360:rate=30' -Exe $copy
+    try { $null = Check 'selftest-scene-apps' @('--selftest-scene', 'apps', 'Shinji app A:SDL_app:ffplay.exe|Shinji app B:SDL_app:shinjiappb.exe') }
     finally { foreach ($p in $a, $b) { if ($p -and -not $p.HasExited) { $p.Kill($true) } } }
 }
 
 if ($Matrix) {
     # A window to record in Apps mode: a test pattern parked off-screen.
-    $app = Start-ParkedPlayer -Title 'Kairos matrix app' -Source 'testsrc2=size=1280x720:rate=60'
+    $app = Start-ParkedPlayer -Title 'Shinji matrix app' -Source 'testsrc2=size=1280x720:rate=60'
     try {
-        foreach ($mode in @(@('screen', @()), @('app', @('--mode', 'window', '--window', 'Kairos matrix app:SDL_app:ffplay.exe')))) {
+        foreach ($mode in @(@('screen', @()), @('app', @('--mode', 'window', '--window', 'Shinji matrix app:SDL_app:ffplay.exe')))) {
             foreach ($codec in @(@('av1', @('--codec', 'av1')), @('hevc', @('--codec', 'hevc')), @('h264', @('--codec', 'h264')), @('x264', @('--codec', 'h264', '--only', 'obs_x264')))) {
                 $name = "matrix-$($mode[0])-$($codec[0])"
                 $lines = Check $name (@('--selftest', '8') + $mode[1] + $codec[1])
@@ -215,4 +215,4 @@ if ($Perf) {
     $null = Check 'perf-mouse-ar' @('--perf', 'mouse', $Fixtures, (Join-Path $Out 'mouse-ar'), 'ar', '1400x900') 'controls pressed|exit=' -OwnDesktop
     $null = Check 'perf-mouse-small' @('--perf', 'mouse', $Fixtures, (Join-Path $Out 'mouse-small'), 'ar', '860x520') 'controls pressed|exit=' -OwnDesktop
 }
-Remove-Item Env:KAIROS_PIPE -ErrorAction SilentlyContinue
+Remove-Item Env:SHINJI_PIPE -ErrorAction SilentlyContinue

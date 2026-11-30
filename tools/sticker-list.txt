@@ -1,7 +1,7 @@
-# The stickers Kairos ships, read by tools\fetch-stickers.ps1 (which writes src\Kairos\Assets\Stickers\names.json from it).
+# The stickers Shinji ships, read by tools\fetch-stickers.ps1 (which writes src\Shinji\Assets\Stickers\names.json from it).
 # A line a sticker: code|name|group|en|ar|de|es|fr|pt-BR|ru|zh-Hans
 #   code   the emoji's one code point in small hex (the set's file is emoji_u<code>.png)
-#   name   the sticker's file name and what an edit keeps (kairos:sticker/<name>): small letters, digits and dashes
+#   name   the sticker's file name and what an edit keeps (shinji:sticker/<name>): small letters, digits and dashes
 #   group  faces, hands, nature, food, things or symbols (the pane's chips: editor.sticker.<group> in the language files)
 #   words  per language, commas between: the first is the sticker's name on its tile, all of them find it in the search
 1f600|grin|faces|Grin, happy|ابتسامة عريضة, سعيد|Grinsen, froh|Sonrisa amplia, feliz|Grand sourire, content|Sorriso largo, feliz|Широкая улыбка, радость|咧嘴笑, 开心

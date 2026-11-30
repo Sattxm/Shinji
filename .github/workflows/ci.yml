@@ -32,12 +32,12 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Build
-        run: dotnet build tests/Kairos.Tests -c Release --nologo
+        run: dotnet build tests/Shinji.Tests -c Release --nologo
 
       - name: Tests
         run: |
-          $env:KAIROS_TEST_SKIP = ./tools/ci/test-skip.ps1
-          dotnet run --project tests/Kairos.Tests -c Release --no-build
+          $env:SHINJI_TEST_SKIP = ./tools/ci/test-skip.ps1
+          dotnet run --project tests/Shinji.Tests -c Release --no-build
           if ($LASTEXITCODE) { exit 1 }
 
       - name: Signing script self-test

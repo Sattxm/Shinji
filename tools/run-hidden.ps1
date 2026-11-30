@@ -1,7 +1,7 @@
 #Requires -Version 7
-# Runs a Kairos build for a measurement or a self-test: hidden, below-normal priority, no window, no sound, output to a file;
+# Runs a Shinji build for a measurement or a self-test: hidden, below-normal priority, no window, no sound, output to a file;
 # returns the exit code. Someone may game on this PC while tests run: nothing may show or take focus.
-#   -OwnDesktop  runs it on a Windows desktop of its own ("KairosTests"), never shown: for anything that opens a window.
+#   -OwnDesktop  runs it on a Windows desktop of its own ("ShinjiTests"), never shown: for anything that opens a window.
 #                An off-screen window is not enough: Windows pulls its pop-ups (lists, menus, toasts) onto the screen.
 #                Screen and game captures cannot run there (Windows hands the screen only to the desktop in front).
 param(
@@ -21,7 +21,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 
-public static class KairosTestDesktop
+public static class ShinjiTestDesktop
 {
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct StartupInfo
@@ -50,12 +50,12 @@ public static class KairosTestDesktop
     /// <summary>Runs <paramref name="command"/> on the hidden desktop (its children inherit it); its exit code, -1 on timeout.</summary>
     public static int Run(string command, string directory, uint timeoutMs)
     {
-        IntPtr desktop = CreateDesktopW("KairosTests", IntPtr.Zero, IntPtr.Zero, 0, 0x10000000 /* GENERIC_ALL */, IntPtr.Zero);
+        IntPtr desktop = CreateDesktopW("ShinjiTests", IntPtr.Zero, IntPtr.Zero, 0, 0x10000000 /* GENERIC_ALL */, IntPtr.Zero);
         if (desktop == IntPtr.Zero)
             throw new System.ComponentModel.Win32Exception();
         try
         {
-            var startup = new StartupInfo { desktop = @"WinSta0\KairosTests" };
+            var startup = new StartupInfo { desktop = @"WinSta0\ShinjiTests" };
             startup.cb = Marshal.SizeOf(startup);
             ProcessInfo info;
             if (!CreateProcessW(null, new StringBuilder(command), IntPtr.Zero, IntPtr.Zero, false, 0x08000000 /* CREATE_NO_WINDOW */,
@@ -91,7 +91,7 @@ public static class KairosTestDesktop
     $pwsh = (Get-Process -Id $PID).Path
     $command = "`"$pwsh`" -NoProfile -NonInteractive -File `"$PSCommandPath`" -Exe `"$Exe`" -ArgumentsFile `"$argsFile`" -Out `"$Out`" -TimeoutSec $TimeoutSec"
     if ($DataDir) { $command += " -DataDir `"$DataDir`"" }
-    try { $code = [KairosTestDesktop]::Run($command, (Split-Path $Exe), [uint32](($TimeoutSec + 60) * 1000)) }
+    try { $code = [ShinjiTestDesktop]::Run($command, (Split-Path $Exe), [uint32](($TimeoutSec + 60) * 1000)) }
     finally { Remove-Item $argsFile -ErrorAction SilentlyContinue }
     if ($code -eq -1) { "TIMEOUT (test desktop)" | Add-Content $Out }
     exit $code
@@ -104,7 +104,7 @@ $psi.CreateNoWindow = $true
 $psi.RedirectStandardOutput = $true
 $psi.RedirectStandardError = $true
 $psi.WorkingDirectory = Split-Path $Exe
-if ($DataDir) { $psi.Environment['KAIROS_DATA'] = $DataDir }
+if ($DataDir) { $psi.Environment['SHINJI_DATA'] = $DataDir }
 $psi.Environment['SDL_AUDIO_DRIVER'] = 'dummy'
 $p = [System.Diagnostics.Process]::Start($psi)
 try { $p.PriorityClass = 'BelowNormal' } catch { }

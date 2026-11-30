@@ -34,9 +34,9 @@ if (-not $SelfTest) {
     exit 0
 }
 
-$root = Join-Path ([IO.Path]::GetTempPath()) "kairos-sign-files-$PID"
+$root = Join-Path ([IO.Path]::GetTempPath()) "shinji-sign-files-$PID"
 try {
-    $app = 'Kairos.exe', 'Kairos.dll', 'Kairos-win-Setup.exe' | ForEach-Object {
+    $app = 'Shinji.exe', 'Shinji.dll', 'Shinji-win-Setup.exe' | ForEach-Object {
         $f = Join-Path $root "app\$_"
         New-Item -Force $f -Value "unsigned $_" | Out-Null
         $f

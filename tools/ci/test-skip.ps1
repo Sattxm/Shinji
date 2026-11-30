@@ -1,6 +1,6 @@
 #Requires -Version 7
 <#
-  The test classes a build machine (GitHub Actions) cannot run, for KAIROS_TEST_SKIP: one line, names separated by spaces.
+  The test classes a build machine (GitHub Actions) cannot run, for SHINJI_TEST_SKIP: one line, names separated by spaces.
   The rule: a test file that uses FFmpeg's DLLs (TestFfmpeg), the graphics card (Direct3D 11), a WPF window or its STA
   thread (EditorUiTests.OnSta), Microsoft Edge WebView2, the clipboard or the engine (libobs) is left out, with every class
   it holds. New test classes follow the rule by themselves; a class the rule misses goes in $also, with its reason.
@@ -8,7 +8,7 @@
   only constructed (it touches libobs once built) runs on the build machine too.
 #>
 $ErrorActionPreference = 'Stop'
-$tests = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'tests\Kairos.Tests'
+$tests = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'tests\Shinji.Tests'
 $needs = 'TestFfmpeg\.|D3D11|Vortice\.|ApartmentState\.STA|OnSta\(|new Window\b|\.Show\(\)|ShowDialog\(|Microsoft\.Web\.WebView2|CoreWebView2|PictureClipboard\.Copy\(|\bClipboard\.(Set|Get|Contains|Clear|Flush)|ObsHost\.Start\('
 # CaptionRuntimeTests: four of them read the git-ignored releases\captions-runtime zip.
 # PublishRunnerTests: PublishRunner.SelfTest hosts a hidden WebView2 (the test file names none of it).

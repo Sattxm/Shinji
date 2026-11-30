@@ -1,20 +1,20 @@
 ﻿#Requires -Version 7
 <#
-  Checks what the install wizard tells Kairos when it installs over an existing copy: only the choices the user changed
+  Checks what the install wizard tells Shinji when it installs over an existing copy: only the choices the user changed
   (install-choices.txt), nothing for the ones left as they were. Then where installs went wrong for people: a folder with
   Arabic letters in its path installs; a half-finished install whose folder holds a file in use fails with the explained
   message (what to do, the end of Velopack's log, where the log is) in the wizard's own log, not a bare "error 1".
-  Runs a KairosTest wizard (tools\release.ps1 -PackId KairosTest) once per scenario, silently, hidden and at below-normal
+  Runs a ShinjiTest wizard (tools\release.ps1 -PackId ShinjiTest) once per scenario, silently, hidden and at below-normal
   priority, into a scratch folder, then uninstalls it and removes everything it made. Prints "wizard ok" or the first
   mismatch.
 #>
 param(
     [Parameter(Mandatory)][string]$Setup,
-    [string]$Scratch = (Join-Path $env:TEMP 'kairos-wizard-test')
+    [string]$Scratch = (Join-Path $env:TEMP 'shinji-wizard-test')
 )
 
 $ErrorActionPreference = 'Stop'
-$pack = 'KairosTest'
+$pack = 'ShinjiTest'
 $dataDir = Join-Path $env:APPDATA $pack
 $choices = Join-Path $dataDir 'install-choices.txt'
 $keyPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$pack.Wizard_is1"
@@ -73,11 +73,11 @@ $scenarios = @(
     @{ Name = 'C: both changed'; Settings = '{ "general": { "startWithWindows": true } }'; Key = 'de'; Args = @('/LANG=en', '/TASKS='); Want = 'language=en, startWithWindows=false' },
     @{ Name = 'D: upgrade from 1.0 (no key)'; Settings = '{ "general": { "startWithWindows": true } }'; Key = $null; Args = @('/LANG=ru'); Want = '(no file)' },
     @{ Name = 'E: unreadable settings'; Settings = 'garbage{'; Key = $null; Args = @('/LANG=es'); Want = '(no file)' },
-    # No /LANG: the wizard must open in the language Kairos left in the key (UsePreviousLanguage), not in Windows's.
+    # No /LANG: the wizard must open in the language Shinji left in the key (UsePreviousLanguage), not in Windows's.
     @{ Name = 'F: language from the key'; Settings = '{ "general": { "startWithWindows": true } }'; Key = 'de'; Args = @(); Want = '(no file)' },
     # /MERGETASKS= is the user's choice too: seeding keeps out of it.
     @{ Name = 'G: /MERGETASKS'; Settings = '{ "general": { "startWithWindows": false } }'; Key = 'de'; Args = @('/LANG=de', '/MERGETASKS=autostart,!desktopicon'); Want = 'startWithWindows=true' },
-    # An option /MERGETASKS= leaves out keeps what Kairos has (here start with Windows stays off).
+    # An option /MERGETASKS= leaves out keeps what Shinji has (here start with Windows stays off).
     @{ Name = 'H: /MERGETASKS leaves the rest'; Settings = '{ "general": { "startWithWindows": false } }'; Key = 'de'; Args = @('/LANG=de', '/MERGETASKS=!desktopicon'); Want = '(no file)' }
 )
 
@@ -97,7 +97,7 @@ try {
     }
 
     $code = Wizard @("/DIR=$arabic", '/TASKS=', '/LANG=en', "/LOG=$(Join-Path $Scratch 'arabic.log')")
-    $ok = $code -eq 0 -and (Test-Path (Join-Path $arabic 'current\Kairos.exe'))
+    $ok = $code -eq 0 -and (Test-Path (Join-Path $arabic 'current\Shinji.exe'))
     "{0,-30} exit={1} installed={2}" -f 'I: Arabic letters in the path', $code, $ok
     if (-not $ok -and -not $failed) { $failed = "I: the install into $arabic failed (exit $code)" }
 
@@ -115,14 +115,14 @@ try {
     if (($code -eq 0 -or -not $explained) -and -not $failed) { $failed = 'J: the failure was not explained in the wizard log' }
 }
 finally {
-    # Uninstall the test copies and remove what the runs made. The real Kairos is never touched: a KairosTest uninstall
+    # Uninstall the test copies and remove what the runs made. The real Shinji is never touched: a ShinjiTest uninstall
     # leaves the folders both share (InstallPaths.TakesSharedData; a wizard built before beta 71 still takes them).
     Uninstall $app
     Uninstall $arabic
     Remove-Item (Join-Path $env:TEMP "$pack-setup.log") -ErrorAction SilentlyContinue
     Get-Process -Name $pack -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app*" } | Stop-Process -Force
     Remove-Item $keyPath -Recurse -ErrorAction SilentlyContinue
-    # The wizard's own start-with-Windows value (named after the pack; Kairos's uninstall hook removes only "Kairos").
+    # The wizard's own start-with-Windows value (named after the pack; Shinji's uninstall hook removes only "Shinji").
     $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
     if ((Get-ItemProperty $run -Name $pack -ErrorAction SilentlyContinue).$pack -like "*$app*") { Remove-ItemProperty $run -Name $pack }
     Remove-Item $dataDir -Recurse -Force -ErrorAction SilentlyContinue

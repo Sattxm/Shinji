@@ -3,11 +3,11 @@
   Brings the editor's stickers: the emoji listed in tools\sticker-list.txt, from Noto Emoji (Google; its images are
   Apache-2.0, https://github.com/googlefonts/noto-emoji) at one pinned release. Downloads each listed picture and the set's
   LICENSE into a new empty temp folder, checks all of it against one pinned SHA-256, draws each picture whole in the middle
-  of a transparent 160 px square into src\Kairos\Assets\Stickers\<name>.png, writes names.json there (name, group and the
+  of a transparent 160 px square into src\Shinji\Assets\Stickers\<name>.png, writes names.json there (name, group and the
   words in the eight languages) and licenses\NotoEmoji-Apache-2.0.txt, and deletes the temp folder.
 
   RUN ONLY AFTER THE OWNER'S YES TO THIS DOWNLOAD (the spec's section 8: "the fetch needs the owner's yes once"). Until
-  then Kairos builds, tests and ships the same without the set: the Stickers pane offers From this PC alone.
+  then Shinji builds, tests and ships the same without the set: the Stickers pane offers From this PC alone.
 
   BEFORE THE FIRST RUN the three pinned values below are filled and checked: they were written from memory, with no way
   to look at the web, and none of them has been tried.
@@ -24,7 +24,7 @@ $SetSha256 = 'c87bda4d180bf3034a838f0c3173929f9b4d6758d0eb331148ab8f1f80802862' 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $repo = Split-Path $PSScriptRoot
-$out = Join-Path $repo 'src\Kairos\Assets\Stickers'
+$out = Join-Path $repo 'src\Shinji\Assets\Stickers'
 $languages = 'en', 'ar', 'de', 'es', 'fr', 'pt-BR', 'ru', 'zh-Hans'
 $groups = 'faces', 'hands', 'nature', 'food', 'things', 'symbols'
 $side = 160
@@ -44,7 +44,7 @@ if (@($rows.Name | Sort-Object -Unique).Count -ne $rows.Count -or @($rows.Code |
     throw 'sticker-list.txt lists a name or a code twice'
 }
 
-$work = Join-Path ([IO.Path]::GetTempPath()) "kairos-stickers-$([guid]::NewGuid().ToString('N'))"
+$work = Join-Path ([IO.Path]::GetTempPath()) "shinji-stickers-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory $work | Out-Null
 try {
     $base = "https://raw.githubusercontent.com/$SetRepo/$SetTag"

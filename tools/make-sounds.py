@@ -1,8 +1,8 @@
-"""Makes Kairos's own sound effects: python tools/make-sounds.py [folder]
+"""Makes Shinji's own sound effects: python tools/make-sounds.py [folder]
 
 Twenty short sounds for the editor's Sound tab, written as 48 kHz 16-bit one-channel WAV files into
-src/Kairos/Assets/Sounds (or the folder given). Python's standard library only, nothing downloaded, and the same bytes
-every run (every random number comes from a fixed seed): KairosSoundsTests runs this and compares.
+src/Shinji/Assets/Sounds (or the folder given). Python's standard library only, nothing downloaded, and the same bytes
+every run (every random number comes from a fixed seed): ShinjiSoundsTests runs this and compares.
 """
 import math
 import os
@@ -251,4 +251,4 @@ def main(folder):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'Kairos', 'Assets', 'Sounds'))
+    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'Shinji', 'Assets', 'Sounds'))

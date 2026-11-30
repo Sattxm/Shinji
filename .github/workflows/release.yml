@@ -30,7 +30,7 @@ jobs:
       DOTNET_NOLOGO: '1'
       OBS_ZIP: OBS-Studio-32.2.2-Windows-x64.zip
       OBS_SHA256: 4d6e40e3ab155f56b30de517380566a206d74b63cdf5ad49aa596924768f97e1
-      CAPTIONS_ZIP: kairos-captions-runtime-crispasr-0.8.55.zip
+      CAPTIONS_ZIP: shinji-captions-runtime-crispasr-0.8.55.zip
       CAPTIONS_SHA256: bffb983c2547196c13cb273c9071786d73a55c5d2192af939799aebd3353f91f
       SIGNING: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
       SIGNER: CN=SignPath Foundation
@@ -51,10 +51,10 @@ jobs:
 
       - name: Tests
         run: |
-          $env:KAIROS_TEST_SKIP = ./tools/ci/test-skip.ps1
-          dotnet build tests/Kairos.Tests -c Release --nologo
+          $env:SHINJI_TEST_SKIP = ./tools/ci/test-skip.ps1
+          dotnet build tests/Shinji.Tests -c Release --nologo
           if ($LASTEXITCODE) { exit 1 }
-          dotnet run --project tests/Kairos.Tests -c Release --no-build
+          dotnet run --project tests/Shinji.Tests -c Release --no-build
           if ($LASTEXITCODE) { exit 1 }
 
       - name: Downloads (each one checked)
@@ -127,7 +127,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: to-sign-setup
-          path: releases/Kairos-win-Setup.exe
+          path: releases/Shinji-win-Setup.exe
           if-no-files-found: error
 
       - name: Sign Velopack's Setup
@@ -147,7 +147,7 @@ jobs:
       - name: The install wizard, around the signed Setup
         if: env.SIGNING == 'true'
         run: |
-          Copy-Item signed-setup\Kairos-win-Setup.exe releases\ -Force
+          Copy-Item signed-setup\Shinji-win-Setup.exe releases\ -Force
           ./tools/release.ps1 -Phase wizard
 
       - id: wizard-file
@@ -155,7 +155,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: to-sign-wizard
-          path: releases/Kairos-Setup.exe
+          path: releases/Shinji-Setup.exe
           if-no-files-found: error
 
       - name: Sign the install wizard
@@ -175,17 +175,17 @@ jobs:
       - name: Check every signature, then the SHA-256 list
         if: env.SIGNING == 'true'
         run: |
-          Copy-Item signed-wizard\Kairos-Setup.exe releases\ -Force
+          Copy-Item signed-wizard\Shinji-Setup.exe releases\ -Force
           # What users run and what an update puts in, signed by the expected publisher (a release that existing
           # installs would refuse must never come out of here).
-          $version = ([xml](Get-Content src\Kairos\Kairos.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $version = ([xml](Get-Content src\Shinji\Shinji.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
           $check = Join-Path $env:RUNNER_TEMP 'signcheck'
           New-Item -ItemType Directory -Force $check | Out-Null
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $package = [IO.Compression.ZipFile]::OpenRead((Resolve-Path "releases\Kairos-$version-full.nupkg"))
-          foreach ($name in 'Kairos.exe', 'Kairos.dll') { [IO.Compression.ZipFileExtensions]::ExtractToFile($package.GetEntry("lib/app/$name"), (Join-Path $check $name)) }
+          $package = [IO.Compression.ZipFile]::OpenRead((Resolve-Path "releases\Shinji-$version-full.nupkg"))
+          foreach ($name in 'Shinji.exe', 'Shinji.dll') { [IO.Compression.ZipFileExtensions]::ExtractToFile($package.GetEntry("lib/app/$name"), (Join-Path $check $name)) }
           $package.Dispose()
-          foreach ($file in 'releases\Kairos-Setup.exe', 'releases\Kairos-win-Setup.exe', "$check\Kairos.exe", "$check\Kairos.dll") {
+          foreach ($file in 'releases\Shinji-Setup.exe', 'releases\Shinji-win-Setup.exe', "$check\Shinji.exe", "$check\Shinji.dll") {
             $sign = Get-AuthenticodeSignature $file
             if ($sign.Status -ne 'Valid' -or $sign.SignerCertificate.Subject -notmatch "^$([regex]::Escape($env:SIGNER))(,|$)") { throw "${file}: $($sign.Status), $($sign.SignerCertificate.Subject)" }
           }

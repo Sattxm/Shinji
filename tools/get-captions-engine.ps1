@@ -1,13 +1,13 @@
 <#
   Puts the auto captions engine (CrispASR v0.8.55, its own Windows build with the Vulkan backend, unmodified) into
   third_party\crispasr\bin, where the release script zips it as the captions engine people download on first use. The
-  download is checked against its pinned SHA-256. Only the five DLLs Kairos loads and the two notice files are kept
+  download is checked against its pinned SHA-256. Only the five DLLs Shinji loads and the two notice files are kept
   (whisper.dll in the zip is crispasr.dll again). -Zip: a copy already on this PC, checked the same way.
   If CrispASR is ever updated, check CrispNative's exports and its open-parameters struct again (see that file).
 #>
 param(
     [string]$Zip,
-    [string]$Work = (Join-Path $env:TEMP 'kairos-captions-engine')
+    [string]$Work = (Join-Path $env:TEMP 'shinji-captions-engine')
 )
 
 $ErrorActionPreference = 'Stop'

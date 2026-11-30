@@ -1,5 +1,5 @@
-Kairos's game filters (src/Kairos/Assets/GameFilters/KairosFilters64.dll, KairosFilters32.dll) are built from ReShade 6.8.0
-(https://github.com/crosire/reshade, commit 18deaa52) with tools/game-filters/reshade-kairos.patch. Its license and the
+Shinji's game filters (src/Shinji/Assets/GameFilters/ShinjiFilters64.dll, ShinjiFilters32.dll) are built from ReShade 6.8.0
+(https://github.com/crosire/reshade, commit 18deaa52) with tools/game-filters/reshade-shinji.patch. Its license and the
 licenses of the parts it builds in follow.
 
 ================================================================

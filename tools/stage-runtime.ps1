@@ -1,9 +1,9 @@
 <#
-  Copies the parts of libobs that Kairos needs from an installed OBS Studio into Kairos's program folder (one
-  folder: DLLs and helpers beside Kairos.exe, obs-plugins\64bit, data). OBS itself is only read, never modified.
+  Copies the parts of libobs that Shinji needs from an installed OBS Studio into Shinji's program folder (one
+  folder: DLLs and helpers beside Shinji.exe, obs-plugins\64bit, data). OBS itself is only read, never modified.
 #>
 param(
-    [string]$Dest = 'D:\Kairos',
+    [string]$Dest = 'D:\Shinji',
     [string]$Obs = 'C:\Program Files\obs-studio'
 )
 
@@ -11,9 +11,9 @@ $ErrorActionPreference = 'Stop'
 
 # win-dshow (cameras) and obs-filters (the round camera's mask) load only when the camera is turned on.
 $plugins = 'win-capture', 'win-wasapi', 'obs-nvenc', 'obs-ffmpeg', 'obs-qsv11', 'obs-x264', 'win-dshow', 'obs-filters'
-# OBS's own virtual camera (a device it registers) is not Kairos's: its files stay out.
+# OBS's own virtual camera (a device it registers) is not Shinji's: its files stay out.
 $virtualCam = 'obs-virtualcam-module*.dll', 'virtualcam-install.bat', 'virtualcam-uninstall.bat', 'placeholder.png'
-# Not loaded by anything Kairos ships: the OBS window (Qt), scripting, OpenGL, and WebRTC (datachannel, obs-webrtc's only).
+# Not loaded by anything Shinji ships: the OBS window (Qt), scripting, OpenGL, and WebRTC (datachannel, obs-webrtc's only).
 $skipDlls = '^(Qt6.*|obs-frontend-api|obs-scripting|lua51|libobs-opengl|python.*|datachannel)\.dll$'
 $helperExes = 'obs-ffmpeg-mux.exe', 'obs-nvenc-test.exe', 'obs-amf-test.exe', 'obs-qsv-test.exe'
 
