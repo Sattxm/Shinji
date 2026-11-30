@@ -75,6 +75,11 @@
     <EmbeddedResource Include="Engine\Gpu\Picture.hlsl" LogicalName="Picture.hlsl" />
   </ItemGroup>
 
+  <!-- The Shinji Quality Engine (platform-independent library): TikTok Studio and the render queue use it. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Shinji.Quality\Shinji.Quality.csproj" />
+  </ItemGroup>
+
   <!-- The development tools (self-tests, measures, renders: DEV_TOOLS) are in every build, the tests' and
        tools\check-all.ps1's stage included, but never in a published one: `dotnet publish` (tools\release.ps1) leaves
        them out unless asked (-p:ShinjiDevTools=true, release.ps1 -DevTools: a local test package, never released). -->

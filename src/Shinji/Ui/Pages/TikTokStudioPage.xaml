@@ -1,0 +1,263 @@
+<UserControl x:Class="Shinji.Ui.Pages.TikTokStudioPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:Shinji.Ui">
+    <!-- TikTok Studio (spec §30). DataContext: TikTokStudioViewModel. Every value shown comes from the Shinji Quality
+         Engine (measured source, real plan, real queue progress, real validation); nothing is simulated. -->
+    <StackPanel>
+        <TextBlock Style="{StaticResource Title}" Text="{l:T studio.title}"/>
+        <TextBlock Style="{StaticResource Sub}" Text="{l:T studio.subtitle}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+
+        <!-- FFmpeg missing beside the program: say so plainly, nothing else works without it -->
+        <Border Style="{StaticResource Card}" Visibility="{Binding EngineReady, Converter={StaticResource EqVis}, ConverterParameter=False}">
+            <DockPanel>
+                <l:PhIcon Kind="warning" Size="18" Foreground="{DynamicResource Warning}" DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Top"/>
+                <TextBlock Text="{Binding EngineProblem}" TextWrapping="Wrap"/>
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="320"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*" MinWidth="320"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Left: the clip and what Shinji measured -->
+            <StackPanel>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="{l:T studio.clip}"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Command="{Binding ChooseClipCommand}" Padding="12,7"
+                                    AutomationProperties.Name="{l:T studio.chooseClip}">
+                                <StackPanel Orientation="Horizontal">
+                                    <l:PhIcon Kind="file-video" Size="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{l:T studio.chooseClip}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Text="{Binding SourceName}" Style="{StaticResource Value}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+                        </DockPanel>
+                        <TextBlock Text="{l:T studio.analyzing}" Foreground="{DynamicResource TextSecondary}" Margin="0,10,0,0"
+                                   Visibility="{Binding Analyzing, Converter={StaticResource Vis}}"/>
+                        <ItemsControl ItemsSource="{Binding SourceLines}" Margin="0,10,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" FontFamily="{DynamicResource MonoFont}" FontSize="12.5" Foreground="{DynamicResource TextSecondary}"
+                                               TextWrapping="Wrap" Margin="0,2"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Visibility="{Binding HasSource, Converter={StaticResource Vis}}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="{l:T studio.recommendations}"/>
+                        <ItemsControl ItemsSource="{Binding Recommendations}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,4">
+                                        <l:PhIcon Kind="sparkle" Size="14" Foreground="{DynamicResource AccentText}" DockPanel.Dock="Left" Margin="0,2,8,0" VerticalAlignment="Top"/>
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- What the export will do, in plain words (the engine's own explanation) -->
+                <Border Style="{StaticResource Card}" Visibility="{Binding HasSource, Converter={StaticResource Vis}}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="{l:T studio.whatHappens}"/>
+                        <TextBlock Text="{Binding PlanError}" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <ItemsControl ItemsSource="{Binding PlanLines}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" Margin="0,2"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ItemsControl ItemsSource="{Binding PlanWarnings}" Margin="0,6,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <l:PhIcon Kind="warning" Size="14" Foreground="{DynamicResource Warning}" DockPanel.Dock="Left" Margin="0,2,8,0" VerticalAlignment="Top"/>
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- Right: the export inspector -->
+            <StackPanel Grid.Column="2">
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="{l:T studio.method}"/>
+                        <ComboBox ItemsSource="{Binding Methods}" SelectedValuePath="Id" SelectedValue="{Binding MethodId}" DisplayMemberPath="Name"
+                                  AutomationProperties.Name="{l:T studio.method}"/>
+                        <TextBlock Text="{Binding SelectedMethod.Summary}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" Margin="0,8,0,0"/>
+                        <TextBlock Text="{Binding SelectedMethod.Status}" Style="{StaticResource Caption}" Margin="0,4,0,0"/>
+
+                        <TextBlock Style="{StaticResource Label}" Text="{l:T studio.framing}" Margin="0,16,0,6"/>
+                        <ComboBox ItemsSource="{Binding FramingOptions}" SelectedValuePath="Value" SelectedValue="{Binding Framing}" DisplayMemberPath="Label"
+                                  AutomationProperties.Name="{l:T studio.framing}"/>
+                        <Grid Margin="0,10,0,0" Visibility="{Binding IsFill, Converter={StaticResource Vis}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" MinWidth="110"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Label}" Text="{l:T studio.focus}" VerticalAlignment="Center"/>
+                            <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding FocusX}" SmallChange="0.05" LargeChange="0.1" VerticalAlignment="Center"
+                                    AutomationProperties.Name="{l:T studio.focus}"/>
+                        </Grid>
+
+                        <Expander Header="{l:T studio.advanced}" Margin="0,14,0,0" IsExpanded="False">
+                            <StackPanel Margin="0,8,0,0">
+                                <TextBlock Style="{StaticResource Label}" Text="{l:T studio.size}" Margin="0,0,0,6"/>
+                                <ComboBox ItemsSource="{Binding SizeOptions}" SelectedValuePath="Value" SelectedValue="{Binding OutputSize}" DisplayMemberPath="Label"
+                                          AutomationProperties.Name="{l:T studio.size}"/>
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Label}" Text="{l:T studio.blend}" TextWrapping="Wrap"/>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding BlendHighFps}" AutomationProperties.Name="{l:T studio.blend}"/>
+                                </Grid>
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Label}" Text="{l:T studio.denoise}"/>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding Denoise}" AutomationProperties.Name="{l:T studio.denoise}"/>
+                                </Grid>
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" MinWidth="110"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Label}" Text="{l:T studio.sharpen}" VerticalAlignment="Center"/>
+                                    <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Sharpen}" SmallChange="0.05" LargeChange="0.1" VerticalAlignment="Center"
+                                            AutomationProperties.Name="{l:T studio.sharpen}"/>
+                                </Grid>
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Label}" Text="{l:T studio.lab}" TextWrapping="Wrap"/>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding ShowLab}" AutomationProperties.Name="{l:T studio.lab}"/>
+                                </Grid>
+                                <DockPanel Margin="0,12,0,0">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="{l:T studio.change}" Command="{Binding ChooseFolderCommand}" Padding="10,6"/>
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Label}" Text="{l:T studio.saveTo}"/>
+                                        <TextBlock Text="{Binding OutputFolder}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
+                </Border>
+
+                <!-- What will come out: measured or computed values only -->
+                <Border Style="{StaticResource Card}" Visibility="{Binding HasSource, Converter={StaticResource Vis}}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="{l:T studio.output}"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" MinWidth="130"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="{l:T studio.target}" Foreground="{DynamicResource TextSecondary}" Margin="0,3"/>
+                            <TextBlock Grid.Column="1" Text="{Binding TargetSummary}" TextWrapping="Wrap" Margin="0,3"/>
+                            <TextBlock Grid.Row="1" Text="{l:T studio.estimatedSize}" Foreground="{DynamicResource TextSecondary}" Margin="0,3"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding EstimatedSize}" TextWrapping="Wrap" Margin="0,3"/>
+                            <TextBlock Grid.Row="2" Text="{l:T studio.verification}" Foreground="{DynamicResource TextSecondary}" Margin="0,3"/>
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding MethodStatus}" TextWrapping="Wrap" Margin="0,3"/>
+                            <TextBlock Grid.Row="3" Text="{l:T studio.ai}" Foreground="{DynamicResource TextSecondary}" Margin="0,3"/>
+                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding AiStatus}" TextWrapping="Wrap" Margin="0,3"/>
+                            <TextBlock Grid.Row="4" Text="{l:T studio.motionBlur}" Foreground="{DynamicResource TextSecondary}" Margin="0,3"/>
+                            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding MotionBlurStatus}" TextWrapping="Wrap" Margin="0,3"/>
+                        </Grid>
+                        <TextBlock Text="{l:T studio.noGuarantee}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Export, progress, result -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource Primary}" Command="{Binding ExportCommand}" Padding="18,9" AutomationProperties.Name="{l:T studio.export}">
+                                <StackPanel Orientation="Horizontal">
+                                    <l:PhIcon Kind="export" Size="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{l:T studio.export}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource Ghost}" Content="{l:T studio.cancel}" Command="{Binding CancelCommand}" Padding="12,7" Margin="8,0,0,0"
+                                    Visibility="{Binding Exporting, Converter={StaticResource Vis}}"/>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding Exporting, Converter={StaticResource Vis}}" Margin="0,12,0,0">
+                            <TextBlock Text="{Binding Stage}"/>
+                            <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" Height="6" Margin="0,6,0,4"
+                                         AutomationProperties.Name="{Binding Stage}"/>
+                            <TextBlock Text="{Binding ProgressDetail}" Style="{StaticResource Caption}" FontFamily="{DynamicResource MonoFont}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+
+                        <StackPanel Visibility="{Binding HasResult, Converter={StaticResource Vis}}" Margin="0,12,0,0">
+                            <ItemsControl ItemsSource="{Binding ResultLines}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,2"/></DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <WrapPanel Margin="0,10,0,0">
+                                <Button Style="{StaticResource Ghost}" Content="{l:T studio.openVideo}" Command="{Binding OpenVideoCommand}" Padding="10,6" Margin="0,0,6,6"/>
+                                <Button Style="{StaticResource Ghost}" Content="{l:T studio.openFolder}" Command="{Binding OpenFolderCommand}" Padding="10,6" Margin="0,0,6,6"/>
+                                <Button Style="{StaticResource Ghost}" Content="{l:T studio.copyPath}" Command="{Binding CopyPathCommand}" Padding="10,6" Margin="0,0,6,6"/>
+                            </WrapPanel>
+                            <WrapPanel>
+                                <Button Style="{StaticResource AccentGhost}" Command="{Binding OpenUploadCommand}" Padding="10,6" Margin="0,0,6,6">
+                                    <StackPanel Orientation="Horizontal">
+                                        <l:PhIcon Kind="arrow-square-out" Size="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{l:T studio.openUpload}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource Ghost}" Command="{Binding OpenStudioCommand}" Padding="10,6" Margin="0,0,6,6">
+                                    <StackPanel Orientation="Horizontal">
+                                        <l:PhIcon Kind="arrow-square-out" Size="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{l:T studio.openStudio}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </WrapPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="{l:T studio.checks}" Margin="0,10,0,6"/>
+                            <ItemsControl ItemsSource="{Binding Checks}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="46"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Outcome}" FontFamily="{DynamicResource MonoFont}" FontSize="12" FontWeight="SemiBold"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Detail}" TextWrapping="Wrap" FontSize="12.5"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </StackPanel>
+</UserControl>
