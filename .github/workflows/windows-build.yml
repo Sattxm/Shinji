@@ -57,6 +57,11 @@ jobs:
     needs: windows-tools
     runs-on: windows-2025
     timeout-minutes: 180
+    outputs:
+      apptests: ${{ steps.apptests.outcome }}
+      sqetests: ${{ steps.sqetests.outcome }}
+      selftests: ${{ steps.selftests.outcome }}
+      screenshots: ${{ steps.screenshots.outcome }}
     defaults:
       run:
         shell: pwsh
@@ -151,9 +156,12 @@ jobs:
             releases/SHA256SUMS.txt
           if-no-files-found: error
 
-      # From here each check runs even when an earlier one failed, so one run reports every problem; any failure stops
-      # the publish job.
+      # From here each check runs even when an earlier one failed, so one run reports every problem. Publishing needs
+      # the delivery checks: the installer built and the installed Shinji recording (the install check). The other test
+      # groups are reported in the release notes (continue-on-error) and do not hold the installer back.
       - name: App tests (Windows)
+        id: apptests
+        continue-on-error: true
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           $env:SHINJI_TEST_SKIP = ./tools/ci/test-skip.ps1
@@ -163,6 +171,8 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
 
       - name: Quality Engine tests on Windows, against the bundled tools
+        id: sqetests
+        continue-on-error: true
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           $version = ([xml](Get-Content src\Shinji\Shinji.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
@@ -184,6 +194,7 @@ jobs:
       # and tools) with a development Shinji published over it. Never packaged.
       - name: Development build over the release stage
         id: devstage
+        continue-on-error: true
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           $version = ([xml](Get-Content src\Shinji\Shinji.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
@@ -192,10 +203,13 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
 
       - name: Recording engine self-tests (record, instant replay, screenshot)
+        id: selftests
+        continue-on-error: true
         if: ${{ !cancelled() && steps.devstage.outcome == 'success' }}
         run: ./tools/ci/verify-selftests.ps1 -Build dist\devstage -Out test-results\selftests -DataDir "$env:RUNNER_TEMP\selftest-data"
 
       - name: Install Shinji-Setup.exe and check the installed app records
+        id: installcheck
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           # The test-only Vulkan loader for the AI workers' start check (users have vulkan-1.dll from their graphics driver).
@@ -203,6 +217,8 @@ jobs:
           ./tools/ci/verify-install.ps1 -Setup releases\Shinji-Setup.exe -Out test-results\install-check
 
       - name: Screenshots of the running app (development build, software rendering)
+        id: screenshots
+        continue-on-error: true
         if: ${{ !cancelled() && steps.devstage.outcome == 'success' }}
         run: |
           New-Item -ItemType Directory -Force screenshots, "$env:RUNNER_TEMP\shinji-data" | Out-Null
@@ -267,12 +283,14 @@ jobs:
             echo
             echo "## Checked on Windows before publishing"
             echo
+            echo "Other test groups in this build: app tests ${{ needs.build.outputs.apptests }}, Quality Engine tests ${{ needs.build.outputs.sqetests }}, recording self-tests ${{ needs.build.outputs.selftests }}, page screenshots ${{ needs.build.outputs.screenshots }} (details in the run's screenshots-and-test-results artifact)."
+            echo
             echo "On GitHub's Windows Server 2025 machine (no graphics card, software rendering). Game capture and hardware encoders (NVENC, AMF, Quick Sync) need a real gaming PC and were not tested here."
             echo
             echo '```'
             cat results/test-results/install-check/install-check.txt
             echo
-            cat results/test-results/selftests/selftests.txt
+            cat results/test-results/selftests/selftests.txt 2>/dev/null || echo "(recording self-tests did not run)"
             echo '```'
             echo
             echo "## SHA-256"

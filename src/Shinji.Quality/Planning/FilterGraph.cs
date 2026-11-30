@@ -15,6 +15,13 @@ public static class FilterGraph
 {
     static string F(double v) => v.ToString("0.####", CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// BT.709 limited-range tags on the frames themselves. Newer FFmpeg (the bundled 9.1) takes the encoder's colour tags
+    /// from the frames, so the -color_* output options alone left primaries and transfer unset and validation refused the
+    /// file; the output options stay for older FFmpeg.
+    /// </summary>
+    public const string Bt709Frames = "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv";
+
     /// <summary>Filters that turn the source's colours into SDR BT.709 limited range (empty when already so).</summary>
     public static List<string> ColorToBt709(VideoStreamInfo v, out string? note)
     {
@@ -149,12 +156,12 @@ public static class FilterGraph
         string body = s.ComposeFilters;
         if (s.GradeFilters != null)
             body += "," + s.GradeFilters;
-        string tail = (s.Sharpen > 0 ? $"cas=strength={F(Math.Clamp(s.Sharpen, 0, 1))}," : "") + "format=yuv420p,setsar=1";
+        string tail = (s.Sharpen > 0 ? $"cas=strength={F(Math.Clamp(s.Sharpen, 0, 1))}," : "") + "format=yuv420p,setsar=1," + Bt709Frames;
 
         if (s.Master is not { } master)
             return $"{head},{body},{tail}[vout]";
         // One decode, two encodes: the master at full size, the delivery downsampled from the same frames (no lossy step between).
-        return $"{head},{body},split=2[vm][vd];[vm]format=yuv420p,setsar=1[vmaster];" +
+        return $"{head},{body},split=2[vm][vd];[vm]format=yuv420p,setsar=1,{Bt709Frames}[vmaster];" +
                $"[vd]scale={s.OutW}:{s.OutH}:flags=lanczos,{tail}[vout]";
     }
 }

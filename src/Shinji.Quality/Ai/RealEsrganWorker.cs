@@ -118,7 +118,7 @@ public static class RealEsrganWorker
         enc.AddRange(["-map", "0:v:0"]);
         if (hasAudio)
             enc.AddRange(["-map", $"1:a:{audioTrack}", "-c:a", "copy"]);
-        enc.AddRange(["-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-qp", "0", "-preset", "ultrafast",
+        enc.AddRange(["-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p," + FilterGraph.Bt709Frames, "-c:v", "libx264", "-qp", "0", "-preset", "ultrafast",
             "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", intermediatePath]);
         using var encoder = StartEncoder(tools.FFmpeg, enc);
         var encErr = encoder.StandardError.ReadToEndAsync(CancellationToken.None);

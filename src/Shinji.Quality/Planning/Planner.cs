@@ -217,8 +217,7 @@ public static class Planner
             encoder.AddRange(input.Where(a => a != "-i" && a != req.SourcePath)); // the same trim for the audio
             encoder.AddRange(["-i", req.SourcePath]);
         }
-        if (req.Sharpen > 0)
-            encoder.AddRange(["-vf", $"cas=strength={F(Math.Clamp(req.Sharpen, 0, 1))},format=yuv420p"]);
+        encoder.AddRange(["-vf", (req.Sharpen > 0 ? $"cas=strength={F(Math.Clamp(req.Sharpen, 0, 1))}," : "") + "format=yuv420p," + FilterGraph.Bt709Frames]);
         encoder.AddRange(["-map", "0:v:0"]);
         if (hasAudio)
             encoder.AddRange(["-map", $"1:a:{req.AudioTrack}"]);
