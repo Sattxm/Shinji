@@ -23,7 +23,11 @@ $tar = Get-ChildItem "$Dir\pkg" -Filter 'pkg-*.tar.zst' | Select-Object -First 1
 $loader = Get-ChildItem $Dir -Recurse -Filter vulkan-1.dll | Select-Object -First 1
 if (-not $loader) { throw 'vulkan-1.dll not found in the loader package' }
 
-$rel = Invoke-RestMethod https://api.github.com/repos/pal1000/mesa-dist-win/releases/latest -Headers @{ 'User-Agent' = 'shinji-ci' }
+# GitHub's API allows few anonymous requests per build machine address: the job's own token lifts that limit.
+$headers = @{ 'User-Agent' = 'shinji-ci' }
+$token = $env:GITHUB_TOKEN ? $env:GITHUB_TOKEN : $env:GH_TOKEN
+if ($token) { $headers['Authorization'] = "Bearer $token" }
+$rel = Invoke-RestMethod https://api.github.com/repos/pal1000/mesa-dist-win/releases/latest -Headers $headers -MaximumRetryCount 3 -RetryIntervalSec 10
 $asset = $rel.assets | Where-Object { $_.name -match 'release-msvc\.7z$' } | Select-Object -First 1
 Invoke-WebRequest $asset.browser_download_url -OutFile "$Dir\mesa.7z"
 if ($asset.digest -and ('sha256:' + (Get-FileHash "$Dir\mesa.7z" -Algorithm SHA256).Hash.ToLower()) -ne $asset.digest) { throw 'Mesa download does not match its digest' }

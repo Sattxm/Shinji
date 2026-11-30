@@ -88,6 +88,8 @@ jobs:
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --version 6.7.3 -y --no-progress }
 
       - name: Downloads (each one checked)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           function Get-Pinned([string]$url, [string]$file, [string]$sha) {
             Invoke-WebRequest $url -OutFile $file
@@ -300,6 +302,8 @@ jobs:
       # No graphics driver on the build machine: the AI workers' start check needs a Vulkan loader (users' drivers have one).
       - name: Test-only Vulkan
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: ./tools/ci/get-test-vulkan.ps1
       - name: build.bat
         shell: cmd
