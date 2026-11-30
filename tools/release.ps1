@@ -62,10 +62,16 @@ function DevMarks([byte[]]$dll) {
         'update-source.txt', 'SHINJI_SHOTS' | Where-Object { $text.Contains($_) }
     }) | Select-Object -Unique
 }
-# The source zip is made from the last commit: refuse a build that differs from it.
-if (git -C $repo status --porcelain --untracked-files=no) { throw 'Commit your changes first: the source zip must match the build' }
-# An untracked file in what the build reads would be built in but missing from the source zip (ignored files stay out).
-if (git -C $repo status --porcelain --untracked-files=all -- src installer licenses LICENSE THIRD-PARTY-NOTICES.md) { throw 'Commit or remove the untracked files in src, installer or licenses: the source zip must match the build' }
+# The source zip is made from the last commit: refuse a build that differs from it. A folder that is not a git checkout
+# (the source downloaded as a zip, built with build.bat) makes no source zip: its source is the project page's.
+$gitCheckout = (Test-Path (Join-Path $repo '.git')) -and [bool](Get-Command git -ErrorAction SilentlyContinue)
+if ($gitCheckout) {
+    if (git -C $repo status --porcelain --untracked-files=no) { throw 'Commit your changes first: the source zip must match the build' }
+    # An untracked file in what the build reads would be built in but missing from the source zip (ignored files stay out).
+    if (git -C $repo status --porcelain --untracked-files=all -- src installer licenses LICENSE THIRD-PARTY-NOTICES.md) { throw 'Commit or remove the untracked files in src, installer or licenses: the source zip must match the build' }
+} else {
+    Write-Warning 'Not a git checkout: no source zip is made (publish only builds made from a git checkout).'
+}
 [xml]$proj = Get-Content (Join-Path $repo 'src\Shinji\Shinji.csproj')
 if (-not $Version) { $Version = $proj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1 }
 $notes = Join-Path $repo "docs\release-notes\$Version.md"
@@ -196,7 +202,7 @@ if ($Phase -in 'all', 'wizard') {
         Write-Host 'Signed: the install wizard, Velopack''s Setup, Shinji.exe and Shinji.dll'
     }
 
-    if ($PackId -eq 'Shinji') {
+    if ($PackId -eq 'Shinji' -and $gitCheckout) {
         # The GPL: this release's complete source, from the commit it was built from.
         $source = Join-Path $out "Shinji-$Version-source.zip"
         if (Test-Path $source) { Remove-Item $source }

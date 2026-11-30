@@ -9,3 +9,5 @@ releases/
 installer/redist/
 # Design notes and plans made while building Shinji: kept on the developer's PC, never published
 docs/superpowers/
+# build.bat downloads its tools here (.NET SDK, PowerShell, vpk, OBS runtime, bundled tools)
+.build-tools/

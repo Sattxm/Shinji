@@ -67,10 +67,6 @@ jobs:
       CAPTIONS_URL: https://github.com/BasilForge/Kairos/releases/download/captions-runtime-crispasr-0.8.55/kairos-captions-runtime-crispasr-0.8.55.zip
       CAPTIONS_ZIP: shinji-captions-runtime-crispasr-0.8.55.zip
       CAPTIONS_SHA256: bffb983c2547196c13cb273c9071786d73a55c5d2192af939799aebd3353f91f
-      # Test-only on the build machine (no graphics driver there): the Vulkan loader from conda-forge, pinned. Users get
-      # vulkan-1.dll from their graphics driver; it is never shipped.
-      VULKAN_LOADER_URL: https://conda.anaconda.org/conda-forge/win-64/libvulkan-loader-1.4.357.0-h477610d_2.conda
-      VULKAN_LOADER_SHA256: 4b094443126c5fc38d200eb0ea335b67e64d966d7aa737bb3141217a787b0c73
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -107,24 +103,7 @@ jobs:
           Get-Pinned $env:CAPTIONS_URL "releases\captions-runtime\$env:CAPTIONS_ZIP" $env:CAPTIONS_SHA256
           # Microsoft's file changes with its updates: release.ps1 checks its signature, version and size instead.
           Invoke-WebRequest https://aka.ms/vc14/vc_redist.x64.exe -OutFile installer\redist\vc_redist.x64.exe
-          # Test-only Vulkan: the loader (pinned) and Mesa's software driver (lavapipe), checked by GitHub's own digest.
-          $vk = Join-Path $env:RUNNER_TEMP 'vulkan'
-          New-Item -ItemType Directory -Force $vk | Out-Null
-          Get-Pinned $env:VULKAN_LOADER_URL "$vk\loader.conda" $env:VULKAN_LOADER_SHA256
-          Expand-Archive "$vk\loader.conda" "$vk\pkg" -Force   # .conda is a zip holding zstd tarballs
-          $tar = Get-ChildItem "$vk\pkg" -Filter 'pkg-*.tar.zst' | Select-Object -First 1
-          & tar --zstd -xf $tar.FullName -C $vk
-          $loader = Get-ChildItem $vk -Recurse -Filter vulkan-1.dll | Select-Object -First 1
-          if (-not $loader) { throw 'vulkan-1.dll not found in the loader package' }
-          $rel = Invoke-RestMethod https://api.github.com/repos/pal1000/mesa-dist-win/releases/latest -Headers @{ 'User-Agent' = 'shinji-ci' }
-          $asset = $rel.assets | Where-Object { $_.name -match 'release-msvc\.7z$' } | Select-Object -First 1
-          Invoke-WebRequest $asset.browser_download_url -OutFile "$vk\mesa.7z"
-          if ($asset.digest -and ("sha256:" + (Get-FileHash "$vk\mesa.7z" -Algorithm SHA256).Hash.ToLower()) -ne $asset.digest) { throw 'Mesa download does not match its digest' }
-          & 7z x "$vk\mesa.7z" "-o$vk\mesa" -y | Out-Null
-          $icd = Get-ChildItem "$vk\mesa\x64" -Filter 'lvp_icd*.json' | Select-Object -First 1
-          "VK_ICD_FILENAMES=$($icd.FullName)" >> $env:GITHUB_ENV
-          "SHINJI_TEST_VULKAN_DIR=$($loader.Directory.FullName)" >> $env:GITHUB_ENV
-          "Mesa $($rel.tag_name), Vulkan loader $($loader.FullName)" | Write-Output
+          ./tools/ci/get-test-vulkan.ps1
 
       - name: Build (stage, bundle check, installer)
         id: build
@@ -259,6 +238,11 @@ jobs:
         with:
           name: screenshots-and-test-results
           path: results
+      # The bundled tools on their own too, for build.bat (which builds the installer on a Windows PC from this source).
+      - uses: actions/download-artifact@cc203385981b70ca67e1cc392babf9cc229d5806 # v4.1.9
+        with:
+          name: windows-tools
+          path: windows-tools
       - name: Publish on the Releases page
         env:
           GH_TOKEN: ${{ github.token }}
@@ -269,7 +253,8 @@ jobs:
           portable=$(ls ./*-portable-win-x64.zip | head -n1)
           portable=${portable#./}
           version=${portable#Shinji-}; version=${version%-portable-win-x64.zip}
-          sha256sum Shinji-Setup.exe "$portable" > SHA256SUMS.txt
+          (cd ../windows-tools && zip -q -r -9 ../out/Shinji-windows-tools.zip ffmpeg ai)
+          sha256sum Shinji-Setup.exe "$portable" Shinji-windows-tools.zip > SHA256SUMS.txt
           cd ..
           tag="test-build-${GITHUB_RUN_NUMBER}"
           {
@@ -294,9 +279,35 @@ jobs:
             cat out/SHA256SUMS.txt
             echo '```'
           } > notes.md
-          gh release create "$tag" out/Shinji-Setup.exe "out/$portable" out/SHA256SUMS.txt \
+          gh release create "$tag" out/Shinji-Setup.exe "out/$portable" out/Shinji-windows-tools.zip out/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --title "Shinji ${version} (test build ${GITHUB_RUN_NUMBER})" --notes-file notes.md --latest
           # Keep the three newest test builds.
           gh release list --limit 100 --json tagName --jq '.[].tagName' | grep '^test-build-' | sort -t- -k3 -n -r | tail -n +4 |
             while read -r old; do gh release delete "$old" --cleanup-tag --yes; done
           echo "Published: https://github.com/${GH_REPO}/releases/latest/download/Shinji-Setup.exe" >> "$GITHUB_STEP_SUMMARY"
+
+  # build.bat as someone runs it on a Windows PC: a fresh machine, nothing but this source (its tools from the release
+  # just published). Reports whether it makes Shinji-Setup.exe; the release above does not wait for it.
+  build-bat:
+    name: build.bat (fresh Windows machine)
+    needs: publish
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No graphics driver on the build machine: the AI workers' start check needs a Vulkan loader (users' drivers have one).
+      - name: Test-only Vulkan
+        shell: pwsh
+        run: ./tools/ci/get-test-vulkan.ps1
+      - name: build.bat
+        shell: cmd
+        run: |
+          set "PATH=%SHINJI_TEST_VULKAN_DIR%;%PATH%"
+          call build.bat -CI -Repo %GITHUB_REPOSITORY%
+      - name: The installer was made
+        shell: pwsh
+        run: |
+          $setup = Get-Item releases\Shinji-Setup.exe
+          "{0}: {1:N1} MB" -f $setup.Name, ($setup.Length / 1MB) | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append

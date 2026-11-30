@@ -5,10 +5,24 @@
 **Shinji** is a local-first Windows 10/11 (x64) desktop application for recording gameplay, enhancing it and preparing
 it for TikTok with the best quality that can actually be measured. No account, no cloud processing, no telemetry.
 
-> **Status: early development (0.1.0-dev).** The recording foundation is inherited from Kairos and unchanged; the Shinji
-> Quality Engine is implemented and tested; the Shinji pages (TikTok Studio, Enhance, Production, Quality Checker) and the
-> AI features are not built yet. See [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) and
-> [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md). There is no released installer yet.
+> **Status: first test builds (0.1.0).** Recording and instant replay (the Kairos engine on OBS's libobs), the Shinji
+> Quality Engine, TikTok Studio, Production and Quality Checker, AI upscaling (Real-ESRGAN), frame interpolation (RIFE),
+> motion blur and grading looks are in. What is verified and what is not: [TEST_RESULTS.md](TEST_RESULTS.md),
+> [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md), [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md).
+
+## Download (Windows 10/11, 64-bit)
+
+**[Download Shinji-Setup.exe](https://github.com/Sattxm/Shinji/releases/latest/download/Shinji-Setup.exe)**: the newest
+build that passed every automatic check on a Windows machine (installed, started, a replay saved, a recording and a
+screenshot made and checked). Each release page lists exactly what was checked. Everything is inside the installer: the
+recording engine, FFmpeg, RIFE, Real-ESRGAN and their models.
+
+The installer is not code-signed yet: if Windows says "Windows protected your PC", click **More info**, then **Run
+anyway**. The AI features need a graphics driver with Vulkan (any current NVIDIA, AMD or Intel driver).
+
+**Or build it on your own Windows PC:** download this source (Code → Download ZIP, or `git clone`), then double-click
+**`build.bat`**. It downloads what it needs (.NET SDK, Inno Setup, OBS's recording engine, the bundled tools), builds
+`releases\Shinji-Setup.exe` and offers to install it. About 20 to 40 minutes the first time, 15 GB free space.
 
 ## What is here
 
