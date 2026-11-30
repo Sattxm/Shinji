@@ -340,3 +340,33 @@ public class MetricsAndQueueTests(MediaFixture fx)
         Assert.True(reopened.Retry(reopened.Jobs[0].Id));
     }
 }
+
+[Collection("media")]
+public class ProductionEngineTests(MediaFixture fx)
+{
+    [Fact]
+    public async Task A_paused_queue_finishes_nothing_until_resumed()
+    {
+        using var q = new RenderQueue(new JobRunner(fx.Tools, fx.Encoders));
+        q.Pause();
+        var job = q.Add(new ExportRequest { SourcePath = fx.VerticalMkvOpus, OutputPath = fx.OutPath("paused.mp4") });
+        await q.DrainAsync(); // returns at once: paused
+        Assert.Equal(JobState.Pending, q.Find(job.Id)!.State);
+        q.Resume();
+        await q.DrainAsync();
+        Assert.Equal(JobState.Completed, q.Find(job.Id)!.State);
+        Assert.Equal(1, q.ClearHistory());
+        Assert.Empty(q.Jobs);
+    }
+
+    [Fact]
+    public async Task The_summary_shows_measured_values_and_says_what_is_not_known()
+    {
+        var s = await MediaSummary.ReadAsync(fx.Landscape60, measureUniqueFrames: false);
+        Assert.Equal("1920×1080", s["Resolution"]);
+        Assert.StartsWith("60 fps, constant", s["Frame rate (measured)"]);
+        Assert.Contains(s.Fields, f => f.Name == "Unique frames" && f.Value == null && f.Shown.StartsWith("Not measured"));
+        var mkv = await MediaSummary.ReadAsync(fx.VerticalMkvOpus, measureUniqueFrames: false);
+        Assert.Contains(mkv.Fields, f => f.Name == "Video bitrate" && f.Value == null); // MKV streams state no bitrate: not guessed
+    }
+}

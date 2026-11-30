@@ -11,7 +11,10 @@ public partial class MainWindow : Window
     readonly SettingsViewModel _vm;
     readonly ClipsViewModel _clips;
     /// <summary>TikTok Studio's state (the Shinji Quality Engine and its render queue), kept while the window lives.</summary>
-    readonly TikTokStudioViewModel _studio = new();
+    readonly ProductionService _production = new();
+    readonly TikTokStudioViewModel _studio;
+    ProductionViewModel? _productionVm;
+    QualityCheckerViewModel? _checker;
     readonly ShareViewModel _share;
     /// <summary>The Library's chosen files on their way to the phone.</summary>
     readonly PhoneBatchViewModel _phone;
@@ -26,6 +29,7 @@ public partial class MainWindow : Window
     {
         _vm = vm;
         _clips = new ClipsViewModel(() => _vm.EffectiveFolder, () => _vm.HkSave, () => _vm.HkScreenshot);
+        _studio = new TikTokStudioViewModel(_production);
         shareHost ??= new WpfShareHost(_vm.RememberShare, () => _vm.EffectiveFolder);
         _share = new ShareViewModel(shareHost, () => _vm.SharePrefs);
         _phone = new PhoneBatchViewModel(shareHost);
@@ -65,7 +69,11 @@ public partial class MainWindow : Window
         _clips.ShareRequested += clip => _share.Open(clip.Path, clip.Thumbnail);
         _clips.PhoneRequested += chosen => _phone.Open([.. chosen.Select(c => c.Path)]);
         Closed += (_, _) => _phone.Close();
-        Closed += (_, _) => _studio.Dispose(); // a running export is canceled: its partial file is removed, the source untouched
+        Closed += (_, _) =>
+        {
+            _studio.Dispose();
+            _production.Dispose(); // a running export is canceled: its partial file is removed, the source untouched
+        };
         _clips.EditRequested += clip => OpenEditor(clip.Path, clip.IsPicture, Edit.EditorMode.Library);
         _clips.PictureRequested += ShowPicture;
         PictureLayer.ShareRequested += clip => _share.Open(clip.Path, clip.Thumbnail);
@@ -244,6 +252,8 @@ public partial class MainWindow : Window
             ["status"] = new(() => new StatusPage()),
             ["clips"] = new(() => new ClipsPage { DataContext = _clips }),
             ["studio"] = new(() => new TikTokStudioPage { DataContext = _studio }),
+            ["production"] = new(() => new ProductionPage { DataContext = _productionVm ??= new ProductionViewModel(_production) }),
+            ["checker"] = new(() => new QualityCheckerPage { DataContext = _checker ??= new QualityCheckerViewModel(_production.Tools) }),
             ["capture"] = new(() => new CapturePage()),
             ["looks"] = new(() => new LooksPage()),
             ["quality"] = new(() => new QualityPage()),
@@ -257,7 +267,7 @@ public partial class MainWindow : Window
 
         foreach (var (button, page) in new (RadioButton, string)[]
                  {
-                     (NavStatus, "status"), (NavClips, "clips"), (NavStudio, "studio"), (NavCapture, "capture"), (NavLooks, "looks"), (NavQuality, "quality"),
+                     (NavStatus, "status"), (NavClips, "clips"), (NavStudio, "studio"), (NavProduction, "production"), (NavChecker, "checker"), (NavCapture, "capture"), (NavLooks, "looks"), (NavQuality, "quality"),
                      (NavAudio, "audio"), (NavHotkeys, "hotkeys"), (NavVoice, "voice"), (NavConnections, "connections"), (NavGeneral, "general"),
                      (NavDonate, "donate"),
                  })

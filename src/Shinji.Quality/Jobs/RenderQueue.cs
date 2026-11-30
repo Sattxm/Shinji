@@ -24,6 +24,28 @@ public sealed class RenderQueue : IDisposable
 
     public event Action<RenderJob>? JobChanged;
 
+    /// <summary>Raised when the queue is paused or resumed.</summary>
+    public event Action<bool>? PausedChanged;
+
+    /// <summary>
+    /// Paused: the job running now finishes, the next one does not start until <see cref="Resume"/>. (An encode in progress
+    /// is not frozen: FFmpeg has no portable way to pause, and a suspended encoder would hold the disk and memory.)
+    /// </summary>
+    public bool Paused { get; private set; }
+
+    public void Pause()
+    {
+        Paused = true;
+        PausedChanged?.Invoke(true);
+    }
+
+    public void Resume()
+    {
+        Paused = false;
+        PausedChanged?.Invoke(false);
+        _wake.Release();
+    }
+
     public RenderQueue(JobRunner runner, string? statePath = null)
     {
         _runner = runner;
@@ -61,6 +83,16 @@ public sealed class RenderQueue : IDisposable
         }
         Save();
         return true;
+    }
+
+    /// <summary>Removes every finished job (completed, failed, canceled, interrupted): export history is cleared, files stay.</summary>
+    public int ClearHistory()
+    {
+        int n;
+        lock (_gate)
+            n = _jobs.RemoveAll(j => j.State is JobState.Completed or JobState.Failed or JobState.Canceled or JobState.Interrupted);
+        Save();
+        return n;
     }
 
     /// <summary>Removes a job that is not running.</summary>
@@ -127,7 +159,7 @@ public sealed class RenderQueue : IDisposable
         while (true)
         {
             lock (_gate)
-                if (_currentId == null && !_jobs.Any(j => j.State == JobState.Pending))
+                if (_currentId == null && (Paused || !_jobs.Any(j => j.State == JobState.Pending)))
                     return;
             await Task.Delay(50, ct).ConfigureAwait(false);
         }
@@ -140,7 +172,7 @@ public sealed class RenderQueue : IDisposable
             RenderJob? next;
             lock (_gate)
             {
-                next = _jobs.FirstOrDefault(j => j.State == JobState.Pending);
+                next = Paused ? null : _jobs.FirstOrDefault(j => j.State == JobState.Pending);
                 if (next != null)
                 {
                     _currentId = next.Id;

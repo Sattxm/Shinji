@@ -105,6 +105,8 @@
                         <RadioButton Style="{StaticResource Nav}" GroupName="nav" Tag="gauge" Content="{l:T nav.status}" x:Name="NavStatus" IsChecked="True"/>
                         <RadioButton Style="{StaticResource Nav}" GroupName="nav" Tag="film-strip" Content="{l:T nav.clips}" x:Name="NavClips"/>
                         <RadioButton Style="{StaticResource Nav}" GroupName="nav" Tag="device-mobile" Content="{l:T nav.studio}" x:Name="NavStudio"/>
+                        <RadioButton Style="{StaticResource Nav}" GroupName="nav" Tag="stack" Content="{l:T nav.production}" x:Name="NavProduction"/>
+                        <RadioButton Style="{StaticResource Nav}" GroupName="nav" Tag="magnifying-glass" Content="{l:T nav.checker}" x:Name="NavChecker"/>
                         <!-- One list, no group names (owner, 2026-11-27); Gaming under Audio -->
                         <RadioButton Style="{StaticResource Nav}" GroupName="nav" Tag="monitor-play" Content="{l:T nav.capture}" x:Name="NavCapture"/>
                         <RadioButton Style="{StaticResource Nav}" GroupName="nav" Tag="HD" Content="{l:T nav.quality}" x:Name="NavQuality"/>

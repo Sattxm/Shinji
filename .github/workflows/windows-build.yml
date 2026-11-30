@@ -152,7 +152,7 @@ jobs:
           New-Item -ItemType Directory -Force screenshots, "$env:RUNNER_TEMP\shinji-data" | Out-Null
           $env:SHINJI_DATA = "$env:RUNNER_TEMP\shinji-data"
           foreach ($lang in 'en', 'ar') {
-            foreach ($page in 'status', 'studio', 'clips', 'capture', 'general', 'quality') {
+            foreach ($page in 'status', 'studio', 'production', 'checker', 'clips', 'capture', 'general', 'quality') {
               $png = Join-Path (Resolve-Path screenshots).Path "$page-$lang.png"
               $p = Start-Process -FilePath dist\devtools\Shinji.exe -ArgumentList @('--render', $page, $png, $lang) -PassThru -Wait -NoNewWindow
               if ($p.ExitCode -ne 0 -or -not (Test-Path $png)) { throw "--render $page $lang failed (exit $($p.ExitCode))" }

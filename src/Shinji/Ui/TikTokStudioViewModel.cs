@@ -33,7 +33,8 @@ public sealed class TikTokStudioViewModel : INotifyPropertyChanged, IDisposable
     public const string UploadUrl = "https://www.tiktok.com/upload";
     public const string StudioUrl = "https://www.tiktok.com/tiktokstudio";
 
-    readonly FfTools? _tools = FfTools.Default;
+    readonly ProductionService _production;
+    readonly FfTools? _tools;
     IReadOnlyList<EncoderStatus>? _encoders;
     RenderQueue? _queue;
     SourceReport? _report;
@@ -42,8 +43,11 @@ public sealed class TikTokStudioViewModel : INotifyPropertyChanged, IDisposable
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public TikTokStudioViewModel()
+    public TikTokStudioViewModel(ProductionService production)
     {
+        _production = production;
+        _tools = production.Tools;
+        production.JobChanged += job => OnUi(() => Follow(job));
         RefreshMethods();
         FramingOptions =
         [
@@ -383,7 +387,7 @@ public sealed class TikTokStudioViewModel : INotifyPropertyChanged, IDisposable
         RaiseMany(nameof(SourcePath), nameof(SourceName), nameof(HasSource), nameof(Analyzing), nameof(Error), nameof(ResultPath), nameof(HasResult));
         try
         {
-            _encoders ??= await EncoderCatalog.DetectAsync(_tools, cts.Token);
+            _encoders ??= await _production.EncodersAsync();
             var report = await SourceAnalysis.AnalyzeAsync(path, measureUniqueFrames: true, cts.Token, _tools);
             OnUi(() =>
             {
@@ -525,11 +529,13 @@ public sealed class TikTokStudioViewModel : INotifyPropertyChanged, IDisposable
         RaiseMany(nameof(PlanError), nameof(TargetSummary), nameof(EstimatedSize), nameof(MethodStatus));
     }
 
-    void Export()
+    async void Export()
     {
         if (_tools == null || _encoders == null || SourcePath == null)
             return;
-        _queue ??= CreateQueue();
+        _queue ??= await _production.QueueAsync();
+        if (_queue == null)
+            return;
         Error = null;
         ResultPath = null;
         Checks.Clear();
@@ -542,13 +548,6 @@ public sealed class TikTokStudioViewModel : INotifyPropertyChanged, IDisposable
         var job = _queue.Add(BuildRequest(OutputPathFor())); // frozen: later changes on the page do not touch this export
         _jobId = job.Id;
         _queue.Start();
-    }
-
-    RenderQueue CreateQueue()
-    {
-        var queue = new RenderQueue(new JobRunner(_tools!, _encoders!), Path.Combine(Settings.SettingsStore.AppDataDir, "render-queue.json"));
-        queue.JobChanged += job => OnUi(() => Follow(job));
-        return queue;
     }
 
     void Follow(RenderJob job)
@@ -591,7 +590,6 @@ public sealed class TikTokStudioViewModel : INotifyPropertyChanged, IDisposable
 
     public void Dispose()
     {
-        _analysis?.Cancel();
-        _queue?.Dispose();
+        _analysis?.Cancel(); // the queue belongs to ProductionService
     }
 }
