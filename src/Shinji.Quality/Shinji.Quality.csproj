@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Shinji Quality Engine (SQE): source analysis, TikTok preparation methods, validation, metrics and the render
+       queue. Plain net10.0 with no Windows dependencies and no packages, so it builds and is tested on any OS against a
+       real FFmpeg; the Windows app references it. Heavy work runs in ffmpeg/ffprobe child processes (crash isolation). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Shinji.Quality</RootNamespace>
+    <AssemblyName>Shinji.Quality</AssemblyName>
+    <Version>0.1.0</Version>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Methods\methods.json" LogicalName="Shinji.Quality.methods.json" />
+    <InternalsVisibleTo Include="Shinji.Quality.Tests" />
+  </ItemGroup>
+
+</Project>

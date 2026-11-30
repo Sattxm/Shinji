@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "methods": [
+    {
+      "id": "auto",
+      "name": "Auto Quality",
+      "version": "1.0.0",
+      "status": "stable-local",
+      "summary": "Chooses the most reliable preparation for this clip: keeps compatible video untouched, re-encodes only when needed.",
+      "kind": "auto",
+      "fallback": "safe60",
+      "lastTested": "2026-11-30",
+      "sources": ["SHINJI_MASTER_SPEC.md §57", "LumaKeep (MIT): stream-copy what already works"],
+      "validation": ["structure", "decode-clean", "duration", "faststart"],
+      "limitations": ["A locally valid file does not prove TikTok keeps its resolution, frame rate or bitrate."]
+    },
+    {
+      "id": "turbo",
+      "name": "Turbo",
+      "version": "1.0.0",
+      "status": "stable-local",
+      "summary": "Preserves the original encoded video for fast processing; converts only what TikTok cannot take (container, audio).",
+      "kind": "remux",
+      "fallback": "safe60",
+      "lastTested": "2026-11-30",
+      "sources": ["Open Quality Method (MIT): stream-copy + packet hashing", "TK Optimize (MIT): stream preservation and structural checks", "LumaKeep (MIT)"],
+      "input": { "videoCodecs": ["h264", "hevc"], "pixelFormats": ["yuv420p", "yuvj420p", "nv12"], "maxFps": 60, "minSide": 360, "maxSide": 4096, "sdrOnly": true },
+      "params": { "audioKbps": 192 },
+      "validation": ["structure", "decode-clean", "duration", "faststart", "video-packets-identical"],
+      "limitations": [
+        "Not available when crop, grading, composition or enhancement change the picture: those need a video re-encode.",
+        "Trim points snap to the keyframe at or before the requested start (no re-encode).",
+        "HDR, 10-bit and sources above 60 fps are not passed through."
+      ]
+    },
+    {
+      "id": "safe60",
+      "name": "Safe 60",
+      "version": "1.0.0",
+      "status": "stable-local",
+      "summary": "Reliable TikTok-compatible preparation: H.264 High, 1080x1920, constant frame rate up to 60, AAC 48 kHz, BT.709.",
+      "kind": "encode",
+      "fallback": null,
+      "lastTested": "2026-11-30",
+      "sources": ["SHINJI_MASTER_SPEC.md §59", "Open Quality Method export stage (MIT)", "TikTok Quality Toolkit colour tagging (GPL-3.0, reference only)"],
+      "params": { "codec": "h264", "width": 1080, "height": 1920, "fpsCap": 60, "quality": 18, "maxKbps": 20000, "preset": "medium", "audioKbps": 192, "keyframeSeconds": 2 },
+      "validation": ["structure", "decode-clean", "duration", "faststart", "h264-high", "cfr", "bt709", "aac-48k"],
+      "limitations": ["Does not guarantee 60 fps playback for every TikTok viewer; TikTok picks renditions per device and connection."]
+    },
+    {
+      "id": "studio",
+      "name": "Studio",
+      "version": "1.0.0",
+      "status": "stable-local",
+      "summary": "Higher-quality encoding for detailed gameplay: slower x264 with dark-scene aware quantisation and high-quality scaling.",
+      "kind": "encode",
+      "fallback": "safe60",
+      "lastTested": "2026-11-30",
+      "sources": ["SHINJI_MASTER_SPEC.md §60, §63"],
+      "params": { "codec": "h264", "width": 1080, "height": 1920, "fpsCap": 60, "quality": 17, "maxKbps": 30000, "preset": "slow", "darkSceneBias": true, "audioKbps": 256, "keyframeSeconds": 2 },
+      "validation": ["structure", "decode-clean", "duration", "faststart", "h264-high", "cfr", "bt709", "aac-48k"],
+      "limitations": ["Slower than Safe 60 (x264 'slow'). Defaults are starting points until benchmarks on real gameplay refine them (BENCHMARKS.md)."]
+    },
+    {
+      "id": "max",
+      "name": "Maximum Quality",
+      "version": "1.0.0",
+      "status": "stable-local",
+      "summary": "Creates a high-quality local master and a TikTok delivery file from one decode, with no intermediate lossy step.",
+      "kind": "master",
+      "fallback": "studio",
+      "lastTested": "2026-11-30",
+      "sources": ["SHINJI_MASTER_SPEC.md §61", "Open Quality Method: encode once"],
+      "params": { "codec": "h264", "width": 1080, "height": 1920, "fpsCap": 60, "quality": 16, "maxKbps": 35000, "preset": "slow", "darkSceneBias": true, "audioKbps": 320, "keyframeSeconds": 2,
+                  "masterWidth": 2160, "masterHeight": 3840, "masterQuality": 12, "masterPreset": "slow" },
+      "validation": ["structure", "decode-clean", "duration", "faststart", "h264-high", "cfr", "bt709", "aac-48k"],
+      "limitations": ["TikTok does not keep a 4K master; the archive master is for you, the delivery file is for TikTok.", "AI enhancement is optional and never switched on by choosing this method."]
+    },
+    {
+      "id": "lab.hevc-1080p60",
+      "name": "Lab: HEVC 1080p60",
+      "version": "0.1.0",
+      "status": "experimental",
+      "summary": "H.265 delivery at 1080x1920 for retention tests against H.264.",
+      "kind": "encode",
+      "fallback": "safe60",
+      "lastTested": "2026-11-30",
+      "sources": ["MisticGG/fps-method (no licence: idea only, no code used)", "Official TikTok docs list H.265 as supported (verification pending, see TIKTOK_METHODS.md)"],
+      "params": { "codec": "hevc", "width": 1080, "height": 1920, "fpsCap": 60, "quality": 19, "maxKbps": 20000, "preset": "slow", "audioKbps": 192, "keyframeSeconds": 2 },
+      "validation": ["structure", "decode-clean", "duration", "faststart", "cfr", "bt709", "aac-48k"],
+      "limitations": ["Experimental: whether TikTok retains more quality from HEVC uploads is not verified."]
+    },
+    {
+      "id": "lab.1440p60",
+      "name": "Lab: 1440p60 H.264",
+      "version": "0.1.0",
+      "status": "experimental",
+      "summary": "1440x2560 delivery for retention tests (TikTok may downscale to 1080p).",
+      "kind": "encode",
+      "fallback": "safe60",
+      "lastTested": "2026-11-30",
+      "sources": ["TikTok Quality Toolkit 2K supersampling idea (GPL-3.0, reference only)"],
+      "params": { "codec": "h264", "width": 1440, "height": 2560, "fpsCap": 60, "quality": 17, "maxKbps": 35000, "preset": "slow", "darkSceneBias": true, "audioKbps": 256, "keyframeSeconds": 2 },
+      "validation": ["structure", "decode-clean", "duration", "faststart", "h264-high", "cfr", "bt709", "aac-48k"],
+      "limitations": ["Experimental: delivered resolution is decided by TikTok and must be verified per post."]
+    },
+    {
+      "id": "lab.cbr-50m",
+      "name": "Lab: 1080p CBR 50 Mbps",
+      "version": "0.1.0",
+      "status": "experimental",
+      "summary": "The constant-bitrate 'upload spec' used by community tools, kept only as a benchmark comparison arm.",
+      "kind": "encode",
+      "fallback": "safe60",
+      "lastTested": "2026-11-30",
+      "sources": ["TikTok Quality Toolkit encode.py (GPL-3.0, reference only): H.264 High 50,000 kbps CBR"],
+      "params": { "codec": "h264", "width": 1080, "height": 1920, "fpsCap": 60, "averageKbps": 50000, "maxKbps": 50000, "preset": "slow", "audioKbps": 320, "keyframeSeconds": 2 },
+      "validation": ["structure", "decode-clean", "duration", "faststart", "h264-high", "cfr", "bt709", "aac-48k"],
+      "limitations": ["Experimental: a high bitrate alone does not prove better delivered quality; it makes much larger files."]
+    },
+    {
+      "id": "lab.native-120",
+      "name": "Lab: native 120 fps",
+      "version": "0.1.0",
+      "status": "needs-verification",
+      "summary": "A genuine constant 120 fps H.264 file (real frames, honest timing) for testing whether a 120 fps upload path exists.",
+      "kind": "encode",
+      "fallback": "safe60",
+      "lastTested": "2026-11-30",
+      "sources": ["Spec §52: high-frame-rate masters allowed; delivery must respect the upload path"],
+      "params": { "codec": "h264", "width": 1080, "height": 1920, "fpsCap": 120, "quality": 18, "maxKbps": 40000, "preset": "medium", "audioKbps": 192, "keyframeSeconds": 2 },
+      "validation": ["structure", "decode-clean", "duration", "faststart", "h264-high", "cfr", "bt709", "aac-48k"],
+      "limitations": ["Above the 60 fps maximum TikTok documents for API uploads; browser-upload behaviour is unverified. Never claims 120 fps delivery."]
+    }
+  ],
+  "rejected": [
+    { "id": "container-timescale-rescale", "origin": "ut0ku/120fps-method; TikTok Quality Toolkit fps_patch.py", "reason": "Rescales mvhd/mdhd timescale and duration but not the sample table, so the file declares a different duration and frame rate than its own samples (measured: 240 frames declared as 4.0 s but timed over 7.97 s). Deliberately inconsistent metadata (spec §10, §62)." },
+    { "id": "ghost-frames", "origin": "TikTok Quality Toolkit ghost.py; tk-optimize 'trace'", "reason": "Inflates the declared frame count with samples that point at one filler NAL unit. Misleading container structure (spec §10, §62)." },
+    { "id": "decoy-audio-track", "origin": "Open Quality Method 'reference' profile", "reason": "Adds a cloned audio track whose sample tables point at existing bytes to trigger a structural mismatch at ingest. Deliberately misleading structure." },
+    { "id": "malformed-trailing-box", "origin": "Open Quality Method 'trailing-pad'", "reason": "Appends a malformed 'VOID' box so parsers stop. Deliberately invalid file (spec §62)." },
+    { "id": "unknown-mvhd-duration", "origin": "Open Quality Method 'mvhd-unknown-duration'", "reason": "Declares an unknown movie duration for a file whose duration is known. Misleading metadata." }
+  ]
+}
