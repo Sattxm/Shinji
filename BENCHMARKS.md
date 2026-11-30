@@ -16,6 +16,23 @@ Hardware: 4 vCPU x86-64 (cloud VM), no GPU. FFmpeg 6.1.1 (x264 software encoding
 Synthetic test patterns compress very differently from gameplay; real gameplay clips (Dead by Daylight, Fortnite,
 Rocket League, Call of Duty) are needed before default quality values are tuned (spec §60, §64).
 
+## Method comparison (`shinji-sqe bench --lab`, synthetic 6 s 1920×1080 60 fps clip, 4 vCPU, x264/x265 CPU)
+
+Each candidate framed 1080×1920 (fill) and compared with the **source framed the same way, encoded losslessly** (so the
+numbers measure the encode, not the crop). VMAF "n/m": this Linux FFmpeg has no libvmaf (the bundled Windows build does).
+
+| Candidate | Time | Size | Bitrate | Frame | fps | PSNR | SSIM | Unique fps |
+|---|---|---|---|---|---|---|---|---|
+| Safe 60 | 5.7 s | 4.1 MB | 5.7 Mbit/s | 1080×1920 | 60 | 50.0 dB | 0.9986 | 60 |
+| Studio | 7.1 s | 6.3 MB | 8.9 Mbit/s | 1080×1920 | 60 | 54.4 dB | 0.9993 | 60 |
+| Lab: HEVC 1080p60 | 17.5 s | 4.4 MB | 6.2 Mbit/s | 1080×1920 | 60 | 53.1 dB | 0.9991 | 60 |
+| Lab: 1440p60 | 11.2 s | 9.0 MB | 12.6 Mbit/s | 1440×2560 | 60 | 55.6 dB | 0.9994 | 60 |
+| Lab: CBR 50 Mbps | 8.9 s | 24.7 MB | 34.4 Mbit/s | 1080×1920 | 60 | 71.7 dB | 1.0000 | 60 |
+
+Reading: all candidates are transparent locally on this easy synthetic clip; the constant 50 Mbit/s arm is near-lossless
+but four times Studio's size. Whether any of them survives TikTok's re-encode better is unknown until retention tests
+(`shinji-sqe retention ...`) record what is actually delivered. Real gameplay will compress far harder than this pattern.
+
 ## AI upscaling quality (measured, synthetic pattern)
 
 | 2× upscale of a 320×180 frame, compared with the true 640×360 frame | PSNR |

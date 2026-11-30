@@ -22,6 +22,11 @@ shinji-sqe — Shinji Quality Engine
   export   <file> <out.mp4> [options]        export, validate, then move into place
   validate <file.mp4>                        check an MP4 against TikTok delivery expectations
   compare  <reference> <candidate>           PSNR / SSIM / VMAF (when available) and unique fps
+  bench    <file> <out-dir> [--lab] [--db PATH]   export comparison candidates, measure each, append to the database
+  retention add <export.mp4> --method ID --route ROUTE [--url URL] [--db PATH]
+  retention record <id> --checkpoint initial|24h|72h|7d [--res WxH] [--fps N] [--mbps N] [--quality 1-5]
+            [--device TEXT] [--obtained TEXT] [--delivered FILE] [--notes TEXT]
+  retention list|due [--db PATH]
 
 options: --method auto|turbo|safe60|studio|max|lab.*   --vertical 1080|1440|2160
          --fit fill|fit|blur   --focus-x 0..1   --trim START[:END]   --fps N   --blend
@@ -124,6 +129,91 @@ try
             var r = await QualityMetrics.CompareAsync(Arg(1), Arg(2), true, ct, tools);
             Console.WriteLine($"alignment  {r.Alignment}\nPSNR       {r.Psnr}\nSSIM       {r.Ssim}\nVMAF       {r.Vmaf}\nunique fps reference {r.ReferenceUniqueFps}, candidate {r.CandidateUniqueFps}");
             return 0;
+        }
+        case "bench":
+        {
+            var encoders = await EncoderCatalog.DetectAsync(tools, ct);
+            string db = Opt("--db") ?? Path.Combine(Arg(2), "benchmarks.jsonl");
+            var results = await Shinji.Quality.Bench.BenchmarkRunner.RunAsync(Arg(1), Arg(2), Shinji.Quality.Bench.BenchmarkRunner.DefaultCandidates(args.Contains("--lab")),
+                new Shinji.Quality.Bench.BenchmarkStore(db), tools, encoders, new Progress<string>(s => Console.Error.WriteLine(s)), ct);
+            Console.WriteLine($"{"candidate",-22} {"ok",-3} {"time s",7} {"MB",7} {"Mbit/s",7} {"size",-10} {"fps",6} {"PSNR",6} {"SSIM",7} {"VMAF",6} {"uniq",5}");
+            foreach (var r in results)
+                Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0,-22} {1,-3} {2,7:0.0} {3,7:0.0} {4,7:0.0} {5,-10} {6,6:0.##} {7,6} {8,7} {9,6} {10,5}",
+                    r.Candidate, r.Succeeded ? "yes" : "NO", r.ProcessingSeconds, (r.Bytes ?? 0) / 1048576.0, r.BitrateMbps ?? 0, r.Resolution ?? "-", r.MeasuredFps ?? 0,
+                    r.Psnr is { } p ? (double.IsInfinity(p) ? "inf" : p.ToString("0.0", CultureInfo.InvariantCulture)) : "-",
+                    r.Ssim?.ToString("0.0000", CultureInfo.InvariantCulture) ?? "-", r.Vmaf?.ToString("0.0", CultureInfo.InvariantCulture) ?? "n/m",
+                    r.UniqueFps?.ToString("0", CultureInfo.InvariantCulture) ?? "-"));
+            Console.WriteLine($"\nAppended to {db}. These measure fidelity to the source locally; only retention tests show what TikTok delivers.");
+            return results.All(r => r.Succeeded) ? 0 : 1;
+        }
+        case "retention":
+        {
+            var log = new Shinji.Quality.Bench.RetentionLog(Opt("--db") ?? Path.Combine(Environment.CurrentDirectory, "retention-tests.json"));
+            switch (Arg(1))
+            {
+                case "add":
+                {
+                    var m = MethodCatalog.BuiltIn.Get(Opt("--method") ?? throw new SqeException(SqeError.InvalidRequest, "--method is required."));
+                    var t = log.Add(new Shinji.Quality.Bench.RetentionTest
+                    {
+                        Id = Guid.NewGuid().ToString("N")[..8], MethodId = m.Id, MethodVersion = m.Version, ExportPath = Path.GetFullPath(Arg(2)),
+                        UploadRoute = Opt("--route") ?? "browser upload", UploadedAt = DateTime.UtcNow, PostUrl = Opt("--url"),
+                    });
+                    Console.WriteLine($"Retention test {t.Id} recorded (uploaded now). Checkpoints: initial, 24h, 72h, 7d.");
+                    return 0;
+                }
+                case "record":
+                {
+                    var cp = (Opt("--checkpoint") ?? "initial") switch
+                    {
+                        "24h" => Shinji.Quality.Bench.RetentionCheckpoint.After24h, "72h" => Shinji.Quality.Bench.RetentionCheckpoint.After72h,
+                        "7d" => Shinji.Quality.Bench.RetentionCheckpoint.After7d, _ => Shinji.Quality.Bench.RetentionCheckpoint.Initial,
+                    };
+                    var test = log.Load().FirstOrDefault(x => x.Id == Arg(2)) ?? throw new SqeException(SqeError.InvalidRequest, $"No retention test '{Arg(2)}'.");
+                    double? ssim = null, psnr = null;
+                    string? res = Opt("--res"); double? fps = Opt("--fps") is { } f ? D(f) : null, mbps = Opt("--mbps") is { } mb ? D(mb) : null;
+                    if (Opt("--delivered") is { } delivered)
+                    {
+                        // Measured on the delivered copy itself, never assumed from the upload.
+                        var s = await MediaSummary.ReadAsync(delivered, measureUniqueFrames: false, ct, tools);
+                        res ??= s["Resolution"];
+                        var dm = await MediaProbe.ProbeAsync(delivered, ct, tools);
+                        fps ??= (await SourceAnalysis.MeasureTimingAsync(delivered, ct, tools))?.MeasuredFps;
+                        mbps ??= dm.BitRate is { } b ? b / 1e6 : null;
+                        var cmp = await QualityMetrics.CompareAsync(test.ExportPath, delivered, false, ct, tools);
+                        ssim = cmp.Ssim.Value; psnr = cmp.Psnr.Value;
+                    }
+                    log.Record(test.Id, new Shinji.Quality.Bench.RetentionObservation
+                    {
+                        Checkpoint = cp, ObservedAt = DateTime.UtcNow, DeliveredResolution = res, DeliveredFps = fps, DeliveredBitrateMbps = mbps,
+                        HowObtained = Opt("--obtained"), ViewingDevice = Opt("--device"),
+                        ObservedQuality = Opt("--quality") is { } q ? int.Parse(q, CultureInfo.InvariantCulture) : null,
+                        SsimVsExport = ssim, PsnrVsExport = psnr, Notes = Opt("--notes"),
+                    });
+                    Console.WriteLine($"Recorded {cp} for {test.Id}.");
+                    return 0;
+                }
+                case "list":
+                case "due":
+                {
+                    foreach (var t in log.Load())
+                    {
+                        var due = Shinji.Quality.Bench.RetentionLog.Due(t, DateTime.UtcNow);
+                        if (args[1] == "due" && due.Count == 0)
+                            continue;
+                        Console.WriteLine($"{t.Id}  {t.MethodId} {t.MethodVersion}  {t.UploadRoute}  uploaded {t.UploadedAt:yyyy-MM-dd HH:mm} UTC  {Path.GetFileName(t.ExportPath)}");
+                        foreach (var o in t.Observations.OrderBy(o => o.Checkpoint))
+                            Console.WriteLine($"    {o.Checkpoint,-9} {o.DeliveredResolution ?? "Not verified",-14} {(o.DeliveredFps is { } df ? df.ToString("0.##", CultureInfo.InvariantCulture) + " fps" : "fps Not verified"),-18} " +
+                                              $"{(o.DeliveredBitrateMbps is { } db2 ? db2.ToString("0.##", CultureInfo.InvariantCulture) + " Mbit/s" : "bitrate Not verified"),-22} quality {o.ObservedQuality?.ToString() ?? "-"}  {o.ViewingDevice}");
+                        if (due.Count > 0)
+                            Console.WriteLine($"    due now: {string.Join(", ", due)}");
+                    }
+                    return 0;
+                }
+                default:
+                    Console.Error.WriteLine(Usage);
+                    return 2;
+            }
         }
         default:
             Console.Error.WriteLine(Usage);

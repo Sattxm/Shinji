@@ -64,7 +64,12 @@ Kairos already has a library, player, Simple and Advanced editors, 9:16, caption
 ## Milestone 5 — Advanced TikTok functionality: **partly in the engine**
 
 - [x] Maximum Quality, method versioning, Experimental Lab methods (engine).
-- [ ] Benchmark database, Quality Checker page, Production page (queue engine exists).
+- [x] Production page (queue + export history, pause/resume, reorder, cancel, retry) and Quality Checker page (four
+      slots, measured properties, "Not verified" delivery, objective comparisons), over one shared queue (compiled).
+- [x] Benchmark runner (manageable candidate matrix, lossless identically framed reference, time/size/bitrate/fps/
+      timing/decode/PSNR/SSIM/VMAF/unique fps) with a JSON Lines database, and the retention-test log with checkpoints
+      (initial/24 h/72 h/7 d, due list, delivered values only when measured): engine + CLI, tested.
+- [ ] Benchmark/retention page in the window.
 
 ## Milestones 6–7 — Final design, performance, packaging: **not started**
 

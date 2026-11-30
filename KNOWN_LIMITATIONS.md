@@ -42,7 +42,8 @@ needs a GitHub repository for Shinji (none is connected yet). Locally, the Windo
   1080p frame, input + output), deleted after each job. Interpolation is only offered when the runtime is found.
 - Live colour grading in the editor with preview/export parity (§48); SQE supports export-side `eq` and `.cube` LUTs only.
 - Game-specific quality profiles (§64) and gaming grading presets (§49).
-- Benchmark database and controlled retention-test tracking (§69, §70); the metrics and protocol exist.
+- Benchmark and retention pages in the window (§69, §70): the engine and `shinji-sqe bench` / `retention` exist; the
+  window shows comparisons in the Quality Checker but has no benchmark/retention page yet.
 - Self-update feed for Shinji (`AppInfo.ReleaseRepository` is empty, so updates are off).
 
 ## Deliberate decisions

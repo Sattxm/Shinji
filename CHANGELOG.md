@@ -24,6 +24,9 @@ history has every one, starting from the unmodified upstream import.
 - **Everything bundled for Windows**: static FFmpeg 9.1 (x264, x265, SVT-AV1, NVENC, AMF, Quick Sync, zimg, VMAF), RIFE
   and Real-ESRGAN workers with models, all built from pinned sources (`tools/windows/`); release script stages and checks
   them; `windows-build.yml` builds, tests on Windows and produces the installer and a portable zip.
+- **Production** and **Quality Checker** pages over one shared render queue; queue pause/resume and export history.
+- **Benchmarks and retention tests** (spec §69–§70): `shinji-sqe bench` (candidates measured against an identically
+  framed lossless reference, stored in benchmarks.jsonl) and `shinji-sqe retention add|record|due|list`.
 - `shinji-sqe` command-line tool (probe, encoders, methods, plan, export, validate, compare).
 - 81 automated SQE tests against real FFmpeg (3 of them run real RIFE inference when the runtime is installed).
 - Original branding: mark, wordmark, app/installer/tray icons (16–256 px), installer wizard art.

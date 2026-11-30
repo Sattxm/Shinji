@@ -370,3 +370,51 @@ public class ProductionEngineTests(MediaFixture fx)
         Assert.Contains(mkv.Fields, f => f.Name == "Video bitrate" && f.Value == null); // MKV streams state no bitrate: not guessed
     }
 }
+
+[Collection("media")]
+public class BenchmarkTests(MediaFixture fx)
+{
+    [Fact]
+    public async Task A_benchmark_measures_every_candidate_and_stores_it()
+    {
+        string dir = fx.OutPath("bench");
+        var store = new Bench.BenchmarkStore(Path.Combine(dir, "benchmarks.jsonl"));
+        var results = await Bench.BenchmarkRunner.RunAsync(fx.Landscape60, dir,
+            [new("Safe 60", "safe60", Composition.Vertical1080()), new("Lab: HEVC", "lab.hevc-1080p60", Composition.Vertical1080())],
+            store, fx.Tools, fx.Encoders);
+        Assert.All(results, r => Assert.True(r.Succeeded, r.Error));
+        Assert.All(results, r => Assert.True(r.ValidationPassed));
+        Assert.All(results, r => Assert.InRange(r.MeasuredFps!.Value, 59.9, 60.1));
+        // Against the source framed the same way (lossless): good encodes of a test pattern score high.
+        Assert.All(results, r => Assert.True(r.Psnr > 30 && r.Ssim > 0.9, $"{r.Candidate}: PSNR {r.Psnr}, SSIM {r.Ssim} vs {r.Reference}"));
+        Assert.All(results, r => Assert.True(r.Vmaf != null || r.VmafUnavailable != null));
+        var stored = store.ReadAll(out int damaged);
+        Assert.Equal(2, stored.Count);
+        Assert.Equal(0, damaged);
+    }
+
+    [Fact]
+    public void A_damaged_database_line_is_skipped_not_fatal()
+    {
+        string path = Path.Combine(Directory.CreateTempSubdirectory("shinji-bench").FullName, "b.jsonl");
+        File.WriteAllText(path, "{ broken\n");
+        var store = new Bench.BenchmarkStore(path);
+        store.Append(new Bench.BenchResult { Id = "x", Date = DateTime.UtcNow, Source = "s", SourceSummary = "s", Candidate = "c", MethodId = "safe60", Succeeded = true });
+        Assert.Single(store.ReadAll(out int damaged));
+        Assert.Equal(1, damaged);
+    }
+
+    [Fact]
+    public void Retention_checkpoints_fall_due_in_order_and_unmeasured_values_stay_empty()
+    {
+        var log = new Bench.RetentionLog(Path.Combine(Directory.CreateTempSubdirectory("shinji-ret").FullName, "r.json"));
+        var up = new DateTime(2026, 11, 1, 12, 0, 0, DateTimeKind.Utc);
+        var t = log.Add(new Bench.RetentionTest { Id = "t1", MethodId = "safe60", ExportPath = "x.mp4", UploadRoute = "browser upload", UploadedAt = up });
+        Assert.Equal([Bench.RetentionCheckpoint.Initial], Bench.RetentionLog.Due(t, up.AddHours(1)));
+        log.Record("t1", new Bench.RetentionObservation { Checkpoint = Bench.RetentionCheckpoint.Initial, ObservedAt = up.AddHours(1), ObservedQuality = 4 });
+        var reloaded = log.Load().Single();
+        Assert.Null(reloaded.Observations.Single().DeliveredFps); // never filled in from the upload
+        Assert.Equal([Bench.RetentionCheckpoint.After24h, Bench.RetentionCheckpoint.After72h], Bench.RetentionLog.Due(reloaded, up.AddHours(80)));
+        Assert.Throws<SqeException>(() => log.Record("t1", new Bench.RetentionObservation { Checkpoint = Bench.RetentionCheckpoint.After24h, ObservedAt = up, ObservedQuality = 9 }));
+    }
+}
