@@ -12,7 +12,7 @@ it for TikTok with the best quality that can actually be measured. No account, n
 
 ## What is here
 
-- **Recording foundation** — a modified [Kairos](https://github.com/BasilForge/Kairos) 1.2.1 (C#/.NET 10, WPF, libobs
+- **Recording foundation** — a modified  1.2.1 (C#/.NET 10, WPF, libobs
   32.2.2): game/window/display capture, instant replay on disk or in RAM, hardware encoders with fallback, separate audio
   tracks, webcam, Smart Save, screenshots, library, editor, captions, hotkeys, tray. Renamed and made independent
   (own storage, mutexes, installer identity, no upstream update feed).
