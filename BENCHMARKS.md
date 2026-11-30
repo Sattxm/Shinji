@@ -10,7 +10,6 @@ Hardware: 4 vCPU x86-64 (cloud VM), no GPU. FFmpeg 6.1.1 (x264 software encoding
 |---|---|---|---|---|
 | 6 s, 1920×1080, 60 fps, H.264 (synthetic test pattern) | Studio, 1080×1920 blurred background, CAS 0.3 | 5.1 MB, all 12 checks passed | 11.9 s | Includes analysis, encode (x264 `slow`, CRF 17) and full validation (probe, timing, full decode) |
 | SQE test suite (70 tests, ~20 encodes of 1–2 s clips) | mixed | all passed | ≈30 s | Indicative only |
-
 | 2 s, 640×360, 30 fps + AAC | Safe 60 with `--interpolate 60` (RIFE v4.6 on **llvmpipe CPU Vulkan**, no GPU) | 120 frames, 58.74 unique fps, all checks passed | 43.6 s | CPU-only fallback speed; GPU speed not measured here |
 | SQE test suite incl. motion blur and RIFE (81 tests) | mixed | all passed | ≈50 s | Indicative only |
 
