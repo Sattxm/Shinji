@@ -29,6 +29,7 @@ public sealed class MediaFixture : IAsyncLifetime
     public string SceneCut => P("scene_cut.mp4");
     public string Small30 => P("small_30.mp4");
     public string SceneCutSmall => P("scene_cut_small.mp4");
+    public string Tiny2s => P("tiny_2s.mp4");
 
     string P(string name) => Path.Combine(Dir, name);
 
@@ -70,6 +71,9 @@ public sealed class MediaFixture : IAsyncLifetime
                 "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"),
             Make(SceneCutSmall, "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30:duration=0.4", "-f", "lavfi", "-i", "mandelbrot=size=320x180:rate=30",
                 "-filter_complex", "[1]trim=duration=0.4,setpts=PTS-STARTPTS[b];[0][b]concat=n=2:v=1:a=0,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast"),
+            // 60 frames: more than one Real-ESRGAN chunk (48)
+            Make(Tiny2s, "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=30:duration=2", "-f", "lavfi", "-i", "sine=f=440:r=48000:d=2",
+                "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"),
         };
         await Task.WhenAll(jobs);
         var bytes = new byte[256 * 1024];

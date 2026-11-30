@@ -179,3 +179,95 @@ public class RifeInterpolationTests(MediaFixture fx)
         Assert.Contains("real motion is kept", job.Error);
     }
 }
+
+/// <summary>Runs only where realesrgan-ncnn-vulkan and its models are installed; reported as skipped otherwise.</summary>
+public sealed class RealEsrganFactAttribute : FactAttribute
+{
+    public RealEsrganFactAttribute()
+    {
+        if (RealEsrganRuntime.Find() == null)
+            Skip = "realesrgan-ncnn-vulkan is not installed (set SHINJI_REALESRGAN_EXE and SHINJI_REALESRGAN_MODELS)";
+    }
+}
+
+public class UpscaleChoiceTests
+{
+    static RealEsrganRuntime FakeRuntime()
+    {
+        string dir = Directory.CreateTempSubdirectory("shinji-esrgan-models").FullName;
+        foreach (string m in new[] { "realesr-animevideov3-x2", "realesr-animevideov3-x3", "realesr-animevideov3-x4", "realesrgan-x4plus", "realesrgan-x4plus-anime" })
+        {
+            File.WriteAllText(Path.Combine(dir, m + ".param"), "");
+            File.WriteAllText(Path.Combine(dir, m + ".bin"), "");
+        }
+        return new RealEsrganRuntime("realesrgan-ncnn-vulkan", dir);
+    }
+
+    [Theory]
+    [InlineData(UpscaleQuality.Fast, UpscaleContent.Realistic, 1080, 540, "realesr-animevideov3-x2", 2, false)]
+    [InlineData(UpscaleQuality.Balanced, UpscaleContent.Stylized, 1080, 360, "realesr-animevideov3-x3", 3, false)]
+    [InlineData(UpscaleQuality.Balanced, UpscaleContent.Realistic, 1080, 720, "realesr-animevideov3-x2", 2, false)]
+    [InlineData(UpscaleQuality.HighQuality, UpscaleContent.Realistic, 1080, 540, "realesrgan-x4plus", 4, false)]
+    [InlineData(UpscaleQuality.HighQuality, UpscaleContent.Anime, 1080, 540, "realesrgan-x4plus-anime", 4, false)]
+    [InlineData(UpscaleQuality.MaximumDetail, UpscaleContent.Realistic, 1080, 540, "realesrgan-x4plus", 4, true)]
+    public void The_model_and_scale_follow_the_quality_content_and_target(UpscaleQuality q, UpscaleContent c, int target, int sourceShort, string model, int scale, bool tta)
+    {
+        var pick = RealEsrganWorker.Choose(new UpscaleOptions { Quality = q, Content = c, TargetShortSide = target }, sourceShort, FakeRuntime());
+        Assert.Equal((model, scale, tta), (pick.Model, pick.Scale, pick.Tta));
+    }
+
+    [Fact]
+    public void A_missing_model_is_reported_not_substituted()
+    {
+        var empty = new RealEsrganRuntime("x", Directory.CreateTempSubdirectory("shinji-esrgan-empty").FullName);
+        var e = Assert.Throws<SqeException>(() => RealEsrganWorker.Choose(new UpscaleOptions(), 360, empty));
+        Assert.Equal(SqeError.ToolMissing, e.Kind);
+    }
+}
+
+[Collection("media")]
+public class RealEsrganUpscaleTests(MediaFixture fx)
+{
+    JobRunner Runner => new(fx.Tools, fx.Encoders);
+
+    [RealEsrganFact]
+    public async Task Real_esrgan_upscales_every_frame_across_chunks_and_the_export_stays_valid()
+    {
+        var job = await Runner.RunAsync(RenderJob.Create(new ExportRequest
+        {
+            SourcePath = fx.Tiny2s, OutputPath = fx.OutPath("esrgan.mp4"), MethodId = "auto",
+            Upscale = new UpscaleOptions { Quality = UpscaleQuality.Fast },
+        }));
+        Assert.True(job.State == JobState.Completed, job.Error);
+        Assert.True(job.Outputs[0].Validation.Passed, string.Join("; ", job.Outputs[0].Validation.Failures.Select(f => f.Detail)));
+        Assert.Equal("safe60", job.ResolvedMethod); // upscaling changes the picture: never Turbo
+        string note = job.Explanation.Single(l => l.StartsWith("AI upscaling: Real-ESRGAN", StringComparison.Ordinal));
+        Assert.Contains("160×90 → 320×180, 60 frames", note);
+        var v = job.Outputs[0].Validation.Media!.Video!;
+        Assert.Equal((320, 180), (v.Width, v.Height));
+        Assert.Empty(Directory.GetDirectories(Path.GetDirectoryName(job.Outputs[0].Path)!, ".shinji-work-*"));
+    }
+
+    [RealEsrganFact]
+    public async Task Turbo_is_refused_when_upscaling()
+    {
+        var job = await Runner.RunAsync(RenderJob.Create(new ExportRequest
+        {
+            SourcePath = fx.Tiny2s, OutputPath = fx.OutPath("esrgan-turbo.mp4"), MethodId = "turbo", Upscale = new UpscaleOptions(),
+        }));
+        Assert.Equal(JobState.Failed, job.State);
+        Assert.Equal(SqeError.InvalidRequest, job.ErrorKind);
+    }
+}
+
+public class AiRuntimeTests
+{
+    [Fact]
+    public void A_missing_vulkan_driver_is_explained()
+    {
+        var e = AiRuntime.LoadFailure("AI upscaling", unchecked((int)0xC0000135));
+        Assert.NotNull(e);
+        Assert.Contains("Vulkan", e!.Message);
+        Assert.Null(AiRuntime.LoadFailure("AI upscaling", 1)); // an ordinary failure is reported by the worker itself
+    }
+}

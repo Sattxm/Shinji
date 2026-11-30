@@ -123,9 +123,11 @@ public sealed record ExportRequest
     /// rate or more (genuine motion is never re-invented), and when no RIFE runtime is installed.
     /// </summary>
     public Rational? InterpolateTo { get; init; }
+    /// <summary>AI upscaling/restoration (Real-ESRGAN) before everything else. Null: off. Never switched on by a method.</summary>
+    public Ai.UpscaleOptions? Upscale { get; init; }
 
     /// <summary>Whether the picture itself changes (then the video must be re-encoded; Turbo cannot be used).</summary>
     public bool ChangesPixels(MediaInfo media) =>
         Composition is { } c && !(media.Video is { } v && c.Width == v.DisplayWidth && c.Height == v.DisplayHeight && c.Mode is FitMode.Fill or FitMode.Fit)
-        || Grade is { IsIdentity: false } || Sharpen > 0 || Denoise || MotionBlur != null || InterpolateTo != null;
+        || Grade is { IsIdentity: false } || Sharpen > 0 || Denoise || MotionBlur != null || InterpolateTo != null || Upscale != null;
 }

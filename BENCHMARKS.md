@@ -16,6 +16,17 @@ Hardware: 4 vCPU x86-64 (cloud VM), no GPU. FFmpeg 6.1.1 (x264 software encoding
 Synthetic test patterns compress very differently from gameplay; real gameplay clips (Dead by Daylight, Fortnite,
 Rocket League, Call of Duty) are needed before default quality values are tuned (spec §60, §64).
 
+## AI upscaling quality (measured, synthetic pattern)
+
+| 2× upscale of a 320×180 frame, compared with the true 640×360 frame | PSNR |
+|---|---|
+| Bicubic resize | 29.87 dB |
+| Real-ESRGAN realesr-animevideov3-x2 | 26.10 dB |
+
+Generative upscalers add plausible detail that pixel-fidelity metrics penalise; this says nothing yet about how real
+gameplay looks after TikTok's re-encode. Real footage and visual comparison are needed before any default changes.
+One 320×180 frame took 5.2 s on llvmpipe (CPU Vulkan), most of it start-up; GPU speed not measured here.
+
 ## Recording baseline (Kairos)
 
 Not measured in this work (no Windows/GPU). Upstream states about 12% of one CPU core while recording 1440p60 on a

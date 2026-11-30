@@ -1,4 +1,4 @@
-#Requires -Version 7
+﻿#Requires -Version 7
 <#
   Builds a Shinji release into releases\ (git-ignored, and the local update folder for testing):
   - Shinji-Setup.exe, the install wizard people download (Inno Setup 6, installer\Shinji.iss), which carries
@@ -43,6 +43,9 @@ param(
     [switch]$DevTools,
     [ValidateSet('all', 'stage', 'pack', 'wizard', 'sums')][string]$Phase = 'all',
     [string]$Obs = 'C:\Program Files\obs-studio',
+    # The bundled tools built from pinned sources (tools\windows\build-ffmpeg.sh, build-ai-workers.sh): ffmpeg\ and ai\.
+    # Required: a release without FFmpeg, RIFE and Real-ESRGAN inside is refused.
+    [string]$Tools = '',
     [string]$SignTemplate,
     [string]$SignExclude = '(FFmpeg\.AutoGen|QRCoder|SharpGen\.Runtime(\.COM)?|Velopack|Vortice\.[A-Za-z0-9]+)\.dll$'
 )
@@ -125,6 +128,19 @@ if ($Phase -in 'all', 'stage') {
     Remove-Item $smoke -ErrorAction SilentlyContinue
     foreach ($f in 'LICENSE', 'THIRD-PARTY-NOTICES.md') { Copy-Item (Join-Path $repo $f) $stage }
     Copy-Item (Join-Path $repo 'licenses') $stage -Recurse
+
+    # The Shinji Quality Engine's tools, beside the program where FfTools, RifeRuntime and RealEsrganRuntime look.
+    $toolsDir = $Tools ? $Tools : (Join-Path $repo 'dist\windows-tools')
+    $required = 'ffmpeg\ffmpeg.exe', 'ffmpeg\ffprobe.exe', 'ai\rife\rife-ncnn-vulkan.exe', 'ai\rife\models\rife-v4.6\flownet.param',
+        'ai\realesrgan\realesrgan-ncnn-vulkan.exe', 'ai\realesrgan\models\realesrgan-x4plus.bin', 'ai\realesrgan\models\realesr-animevideov3-x2.param'
+    $missing = @($required | Where-Object { -not (Test-Path (Join-Path $toolsDir $_)) })
+    if ($missing) { throw "Bundled tools missing in ${toolsDir}: $($missing -join ', ') (build them with tools\windows\*.sh)" }
+    Copy-Item (Join-Path $toolsDir 'ffmpeg') $stage -Recurse -Force
+    # ai\ whole: the workers, their models, their licences and the build manifest (sources, commits, SHA-256).
+    Copy-Item (Join-Path $toolsDir 'ai') $stage -Recurse -Force
+    # Every bundled executable must start on this Windows (a missing DLL fails here, not on a user's PC).
+    & (Join-Path $PSScriptRoot 'ci\check-bundle.ps1') -Stage $stage
+    if ($LASTEXITCODE) { throw 'The bundled tools did not pass their checks' }
 }
 
 # The installer and the update files.

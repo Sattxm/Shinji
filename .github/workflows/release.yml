@@ -18,7 +18,11 @@ permissions:
   actions: read
 
 jobs:
+  windows-tools:
+    uses: ./.github/workflows/windows-tools.yml
+
   build:
+    needs: windows-tools
     runs-on: windows-2025
     environment: release
     timeout-minutes: 240
@@ -30,6 +34,7 @@ jobs:
       DOTNET_NOLOGO: '1'
       OBS_ZIP: OBS-Studio-32.2.2-Windows-x64.zip
       OBS_SHA256: 4d6e40e3ab155f56b30de517380566a206d74b63cdf5ad49aa596924768f97e1
+      CAPTIONS_URL: https://github.com/BasilForge/Kairos/releases/download/captions-runtime-crispasr-0.8.55/kairos-captions-runtime-crispasr-0.8.55.zip
       CAPTIONS_ZIP: shinji-captions-runtime-crispasr-0.8.55.zip
       CAPTIONS_SHA256: bffb983c2547196c13cb273c9071786d73a55c5d2192af939799aebd3353f91f
       SIGNING: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
@@ -42,6 +47,11 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
+
+      - uses: actions/download-artifact@cc203385981b70ca67e1cc392babf9cc229d5806 # v4.1.9
+        with:
+          name: windows-tools
+          path: dist/windows-tools
 
       - name: Tools
         run: |
@@ -75,22 +85,24 @@ jobs:
           "OBS_DIR=$($obsDll.Directory.Parent.Parent.FullName)" >> $env:GITHUB_ENV
           # Auto captions' engine, as CaptionRuntime pins it.
           New-Item -ItemType Directory -Force releases\captions-runtime, installer\redist | Out-Null
-          Get-Pinned "https://github.com/$env:REPO/releases/download/captions-runtime-crispasr-0.8.55/$env:CAPTIONS_ZIP" "releases\captions-runtime\$env:CAPTIONS_ZIP" $env:CAPTIONS_SHA256
+          # The upstream asset (Shinji has no releases yet); CaptionRuntime and release.ps1 check its size and SHA-256.
+          Get-Pinned $env:CAPTIONS_URL "releases\captions-runtime\$env:CAPTIONS_ZIP" $env:CAPTIONS_SHA256
           # Microsoft's file changes with its updates: release.ps1 checks its signature, version and size instead.
           Invoke-WebRequest https://aka.ms/vc14/vc_redist.x64.exe -OutFile installer\redist\vc_redist.x64.exe
           # The latest release, for the delta packages.
           $pre = $env:PRE -eq 'true' ? @('--pre') : @()
           vpk download github --repoUrl "https://github.com/$env:REPO" --outputDir releases @pre
-          if ($LASTEXITCODE) { exit 1 }
+          # The first release has nothing to make delta packages against: full package only.
+          if ($LASTEXITCODE) { Write-Warning 'No earlier release found: the update package will be a full one.'; $global:LASTEXITCODE = 0 }
 
       - name: Build, unsigned
         if: env.SIGNING != 'true'
-        run: ./tools/release.ps1 -Obs $env:OBS_DIR
+        run: ./tools/release.ps1 -Obs $env:OBS_DIR -Tools dist\windows-tools
 
       # Signed: Velopack signs while it packs, SignPath signs later, so vpk pack runs twice on the same stage.
       - name: Stage
         if: env.SIGNING == 'true'
-        run: ./tools/release.ps1 -Obs $env:OBS_DIR -Phase stage
+        run: ./tools/release.ps1 -Obs $env:OBS_DIR -Tools dist\windows-tools -Phase stage
 
       - name: Pack once, to collect what Velopack signs
         if: env.SIGNING == 'true'

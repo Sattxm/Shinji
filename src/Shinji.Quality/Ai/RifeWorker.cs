@@ -112,6 +112,8 @@ public static class RifeWorker
                 progress?.Invoke(0.1 + 0.75 * Math.Min(1, Interlocked.Increment(ref done) / (double)frames), $"AI interpolation (RIFE {model.Replace("rife-", "")})");
         }, priority: System.Diagnostics.ProcessPriorityClass.BelowNormal).ConfigureAwait(false);
         int made = Directory.GetFiles(outDir, "*.png").Length;
+        if (AiRuntime.LoadFailure("AI frame interpolation (RIFE)", rife.ExitCode) is { } load)
+            throw load;
         if (!rife.Ok || made != frames)
             throw new SqeException(SqeError.ToolFailed,
                 $"RIFE did not finish ({made} of {frames} frames; exit {rife.ExitCode}): {rife.StdErrTail.Split('\n').LastOrDefault(l => !l.EndsWith(" done", StringComparison.Ordinal))}");

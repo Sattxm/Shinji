@@ -39,7 +39,31 @@ public sealed class JobRunner(FfTools tools, IReadOnlyList<EncoderStatus> encode
             var catalog = MethodCatalog.WithOverride(req.MethodsOverridePath, out string? catalogProblem);
             var source = await SourceAnalysis.AnalyzeAsync(req.SourcePath, measureUniqueFrames: false, ct, tools).ConfigureAwait(false);
 
-            // AI interpolation first (RIFE, its own process): the export then encodes once from its lossless result.
+            // AI steps first, in the order of spec §65 (upscale, then interpolate), each its own process writing a lossless
+            // intermediate; the export then encodes once from the last one.
+            if (req.Upscale is { } upscale)
+            {
+                var esr = Ai.RealEsrganRuntime.Find() ?? throw new SqeException(SqeError.ToolMissing,
+                    "AI upscaling needs the Real-ESRGAN runtime (ai\\realesrgan beside Shinji), which is not installed. Nothing was changed.");
+                if (catalog.Get(req.MethodId).Kind == MethodKind.Remux)
+                    throw new SqeException(SqeError.InvalidRequest, "Turbo keeps the original video, so it cannot upscale it; choose Auto, Safe 60, Studio or Maximum Quality.");
+                var mp = catalog.Get(catalog.Get(req.MethodId).Kind == MethodKind.Auto ? "safe60" : req.MethodId).Params;
+                int targetShort = req.Composition is { } tc ? Math.Min(tc.Width, tc.Height) : Math.Min(mp.Width, mp.Height);
+                workDir ??= Path.Combine(Path.GetDirectoryName(Path.GetFullPath(req.OutputPath))!, ".shinji-work-" + job.Id);
+                string upDir = Path.Combine(workDir, "upscale");
+                Directory.CreateDirectory(upDir);
+                string upscaled = Path.Combine(workDir, "upscaled.mkv");
+                job = job with { State = JobState.Processing };
+                var up = await Ai.RealEsrganWorker.UpscaleAsync(tools, esr, req.SourcePath, source.Media.Video!, req.Trim, req.AudioTrack,
+                    source.Media.Audio.Count > 0, Planner.SourceRate(source), upscale with { TargetShortSide = targetShort }, upDir, upscaled,
+                    (f, stage) => progress?.Report(new JobProgress(JobState.Processing, stage, f * 0.5, 0, null, 0, 0, sw.Elapsed, null)), ct).ConfigureAwait(false);
+                notes.Add($"AI upscaling: Real-ESRGAN {up.Choice.Description}: {source.Media.Video!.DisplayWidth}×{source.Media.Video.DisplayHeight} → {up.Width}×{up.Height}, {up.Frames} frames" +
+                          (up.TileRetries > 0 ? $" (retried {up.TileRetries}× with smaller tiles after running out of graphics memory)" : "") +
+                          (Math.Min(up.Width, up.Height) > targetShort ? $"; the export downsamples it to the {targetShort}-pixel frame with a high-quality filter (AI supersampling)." : "."));
+                Directory.Delete(upDir, recursive: true); // frames done; keep only the intermediate
+                source = await SourceAnalysis.AnalyzeAsync(upscaled, measureUniqueFrames: false, ct, tools).ConfigureAwait(false);
+                req = req with { SourcePath = upscaled, Trim = null, Upscale = null, AudioTrack = 0, MethodId = catalog.Get(req.MethodId).Kind == MethodKind.Auto ? "safe60" : req.MethodId };
+            }
             if (req.InterpolateTo is { } interpolateTo)
             {
                 var runtime = Ai.RifeRuntime.Find() ?? throw new SqeException(SqeError.ToolMissing,
@@ -51,12 +75,13 @@ public sealed class JobRunner(FfTools tools, IReadOnlyList<EncoderStatus> encode
                 if (interpolateTo.Value > catalog.Get(methodAfter).Params.FpsCap + 0.01)
                     throw new SqeException(SqeError.InvalidRequest, $"{catalog.Get(methodAfter).Name} delivers at most {catalog.Get(methodAfter).Params.FpsCap:0} fps; interpolating to {interpolateTo.Display} would be thrown away.");
                 var srcRate = Planner.SourceRate(source);
-                workDir = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(req.OutputPath))!, ".shinji-work-" + job.Id);
-                Directory.CreateDirectory(workDir);
+                workDir ??= Path.Combine(Path.GetDirectoryName(Path.GetFullPath(req.OutputPath))!, ".shinji-work-" + job.Id);
+                string rifeDir = Path.Combine(workDir, "rife");
+                Directory.CreateDirectory(rifeDir);
                 string intermediate = Path.Combine(workDir, "interpolated.mkv");
                 job = job with { State = JobState.Processing };
                 var interp = await Ai.RifeWorker.InterpolateAsync(tools, runtime, req.SourcePath, source.Media.Video!, req.Trim, req.AudioTrack,
-                    source.Media.Audio.Count > 0, srcRate, interpolateTo, workDir, intermediate,
+                    source.Media.Audio.Count > 0, srcRate, interpolateTo, rifeDir, intermediate,
                     (f, stage) => progress?.Report(new JobProgress(JobState.Processing, stage, f * 0.5, 0, null, 0, 0, sw.Elapsed, null)), ct).ConfigureAwait(false);
                 notes.Add($"AI interpolation: RIFE {Ai.RifeRuntime.DefaultModel.Replace("rife-", "")}, {srcRate.Display} → {interpolateTo.Display} fps; " +
                           $"{interp.SourceFrames} real frames became {interp.OutputFrames}; {interp.CutFramesKept} in-between frame(s) at scene cuts were kept as real frames (no morphing between shots).");

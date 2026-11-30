@@ -19,6 +19,11 @@ history has every one, starting from the unmodified upstream import.
   high-frame-rate sources, scene-cut protection; HUD-like static pixels stay sharp.
 - **RIFE frame interpolation** (spec §52): rife-ncnn-vulkan worker, v4 models, scene-cut protection, lossless
   intermediate; refuses to re-interpolate genuine motion.
+- **Real-ESRGAN AI upscaling** (spec §50–§51): worker with quality modes and content types, chunked streaming, VRAM
+  out-of-memory retry, supersampling via the export's high-quality downscale; offered in TikTok Studio when installed.
+- **Everything bundled for Windows**: static FFmpeg 9.1 (x264, x265, SVT-AV1, NVENC, AMF, Quick Sync, zimg, VMAF), RIFE
+  and Real-ESRGAN workers with models, all built from pinned sources (`tools/windows/`); release script stages and checks
+  them; `windows-build.yml` builds, tests on Windows and produces the installer and a portable zip.
 - `shinji-sqe` command-line tool (probe, encoders, methods, plan, export, validate, compare).
 - 81 automated SQE tests against real FFmpeg (3 of them run real RIFE inference when the runtime is installed).
 - Original branding: mark, wordmark, app/installer/tray icons (16–256 px), installer wizard art.

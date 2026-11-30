@@ -33,11 +33,42 @@ xunit.runner.visualstudio 3.1.4 (test only, not shipped).
 | FFmpeg libraries (OBS dependency build) | as shipped with OBS 32.2.2 | LGPL/GPL | OBS deps |
 | Visual C++ runtime | 14.50+ | Microsoft redistributable | installed by Setup only when missing |
 
-## Shinji Quality Engine tools (to bundle)
+## Bundled tools (built from pinned sources, `ffmpeg\` and `ai\` beside Shinji.exe)
 
-| Component | Version | Licence | Status |
-|---|---|---|---|
-| `ffmpeg.exe`, `ffprobe.exe` (GPL build with libx264, libx265, libsvtav1, libzimg, libvmaf, NVENC/AMF/QSV) | to pin: a 7.1 or 8.x release build | GPL (LGPL code with GPL parts) | **To do:** add `tools/get-ffmpeg.ps1` that fetches one pinned build, checks its SHA-256 and records URL, version and hash here. Development on Linux used the distribution's FFmpeg 6.1.1. |
+Built by `tools/windows/build-ffmpeg.sh` and `tools/windows/build-ai-workers.sh` (Linux, MinGW-w64 GCC 13 posix) as
+**static** Windows x64 executables: they import only Windows' own DLLs (the AI workers also the graphics driver's
+`vulkan-1.dll`); the scripts fail if anything else appears. Each build writes `BUILD-MANIFEST.txt` with every source URL,
+commit and output SHA-256. CI (`.github/workflows/windows-tools.yml`) rebuilds them the same way.
+
+| Component | Source (tag → commit) | Licence |
+|---|---|---|
+| FFmpeg | n9.1 → `74e4393595cf2b5857f0da925c4e0dd74ea306e5` | GPL-3.0-or-later as configured (`--enable-gpl --enable-version3`) |
+| x264 | mirror/x264 `stable` → `31e19f92f00c7003fa115047ce50978bc98c3a0d` (8 + 10-bit) | GPL-2.0-or-later |
+| x265 | 4.2 → `e444744c03978c1fb4e037168967020cf2648427` | GPL-2.0-or-later |
+| SVT-AV1 | v4.3.1 → `462771f87694e959cc1d3f9addde23d7015662e3` | BSD-3-Clause-Clear + AOM patent licence |
+| dav1d | 1.5.5 → `6c7bee685677fd997a431302be4fea8ea4017606` | BSD-2-Clause |
+| zimg (zscale) | release-3.0.6 → `f819b14e8f39d1282400b0d9543e8ef73c1b2bbd` | WTFPL |
+| libvmaf | v3.2.1 → `f85a853692a8c730d0270cd733c8bb30b5b93b7c` (built-in models) | BSD-2-Clause-Patent |
+| Opus | v1.6.1 → `22244de5a79bd1d6d623c32e72bf1954b56235be` | BSD-3-Clause |
+| zlib | v1.3.2 → `da607da739fa6047df13e66a2af6b8bec7c2a498` | zlib |
+| nv-codec-headers (NVENC/NVDEC) | n12.1.14.0 → `1889e62e…` (drivers 531+; 13.x would refuse older drivers) | MIT |
+| AMF headers | v1.5.3 → `57ee0cfb…` | MIT |
+| libvpl (Quick Sync) | v2.17.0 → `d77f9195…` | MIT |
+| rife-ncnn-vulkan | `a7532fc3…` (ncnn `b4ba207`, glslang `86ff4bc`, libwebp `5abb558`) | MIT (ncnn BSD-3-Clause) |
+| realesrgan-ncnn-vulkan | `37026f49…` (ncnn `6125c9f`, glslang `4afd691`, libwebp `8ea8156`) | MIT |
+| RIFE v4.6 model | in rife-ncnn-vulkan's tree | MIT |
+| Real-ESRGAN models (x4plus, x4plus-anime, animevideov3 x2/x3/x4) | realesrgan-ncnn-py 2.0.0 (PyPI, BSD-3-Clause) carrying the official files; per-file SHA-256 in `tools/windows/realesrgan-models.sha256` | BSD-3-Clause |
+
+Output hashes of the development build (2026-11-30): ffmpeg.exe `547f82b2…`, ffprobe.exe `74c2d9d8…`,
+rife-ncnn-vulkan.exe `d670db9f…`, realesrgan-ncnn-vulkan.exe `ae05a741…` (the CI build records its own).
+
+### Runtime pieces installed by the build machine
+
+| Component | Pin | Where |
+|---|---|---|
+| libobs + plugins (OBS Studio 32.2.2) | `OBS-Studio-32.2.2-Windows-x64.zip` SHA-256 `4d6e40e3ab155f56b30de517380566a206d74b63cdf5ad49aa596924768f97e1`, every file checked as signed by OBS Project | installer and portable zip |
+| Microsoft Visual C++ runtime | `vc_redist.x64.exe` from aka.ms, checked by signature/version (installer); app-local DLLs from conda-forge `vc14_runtime-14.52.37029-hfcedb63_45` SHA-256 `fc567585…` (portable zip only) | installer / portable |
+| Vulkan loader + Mesa lavapipe | conda-forge `libvulkan-loader-1.4.357.0-h477610d_2` SHA-256 `4b094443…`; Mesa from pal1000/mesa-dist-win (GitHub digest) | **test only** on the build machine, never shipped |
 
 ## Captions (downloaded on first use, after consent; inherited)
 
@@ -50,7 +81,7 @@ xunit.runner.visualstudio 3.1.4 (test only, not shipped).
 The captions engine is still fetched from the upstream project's release because Shinji has no releases yet; it is
 pinned by size and SHA-256. Mirror it on Shinji's own release page before public distribution.
 
-## AI enhancement (milestone 4, planned)
+## AI enhancement (details)
 
 | Component | Pin | Licence | Notes |
 |---|---|---|---|

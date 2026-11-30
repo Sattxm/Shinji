@@ -50,8 +50,13 @@ Kairos already has a library, player, Simple and Advanced editors, 9:16, caption
       scene-cut protection, static pixels preserved); tested.
 - [x] RIFE interpolation worker (rife-ncnn-vulkan as a separate process, v4.6 model, scene-cut protection, lossless
       intermediate, one final lossy encode); **genuinely run and measured** on CPU Vulkan.
-- [ ] Package RIFE for Windows (`ai\rife`), GPU selection UI, VRAM handling.
-- [ ] Real-ESRGAN worker (models from the official release with SHA-256), supersampling evaluation.
+- [x] Real-ESRGAN worker: quality modes (Fast/Balanced/High/Maximum detail), content types, chunked streaming (bounded
+      disk), out-of-memory retry with smaller tiles, supersampling through the export's downscale; genuinely run.
+- [x] Windows builds of FFmpeg (static, every encoder/filter SQE uses), RIFE and Real-ESRGAN from pinned sources; models
+      pinned; packaged by release.ps1 (`ffmpeg\`, `ai\`) and checked by `tools/ci/check-bundle.ps1`.
+- [x] Windows build pipeline (`windows-build.yml`): tools, OBS runtime (signed, pinned), tests on Windows with the bundled
+      tools, screenshots, installer, portable zip with VC++ runtime. **Not run yet: needs a GitHub repository.**
+- [ ] GPU selection UI, VRAM display; supersampling evaluation on real footage.
 - [ ] Balanced/High Quality blur (optical flow; RIFE-assisted shutter sampling).
 - [ ] Live grading engine with preview/export parity; gaming presets.
 - [ ] Render AI Preview with dependency-aware cache.

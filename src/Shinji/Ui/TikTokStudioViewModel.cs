@@ -211,9 +211,57 @@ public sealed class TikTokStudioViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>RIFE interpolation is offered only where its runtime is installed beside Shinji (ai\rife); AI upscaling is not built yet.</summary>
     public bool RifeAvailable { get; } = Quality.Ai.RifeRuntime.Find() != null;
 
-    public string AiStatus => RifeAvailable
-        ? (Interpolate60 ? App.Text.Get("studio.aiRifeOn") : App.Text.Get("studio.aiRifeReady"))
-        : App.Text.Get("studio.aiNotYet");
+    /// <summary>Real-ESRGAN upscaling is offered only where its runtime and models are installed beside Shinji (ai\realesrgan).</summary>
+    public bool EsrganAvailable { get; } = Quality.Ai.RealEsrganRuntime.Find() != null;
+
+    public string AiStatus
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (EsrganAvailable)
+                parts.Add(UpscaleQuality == "off" ? App.Text.Get("studio.aiEsrganReady") : App.Text.Get("studio.aiEsrganOn"));
+            if (RifeAvailable)
+                parts.Add(Interpolate60 ? App.Text.Get("studio.aiRifeOn") : App.Text.Get("studio.aiRifeReady"));
+            return parts.Count > 0 ? string.Join(" · ", parts) : App.Text.Get("studio.aiNotYet");
+        }
+    }
+
+    public IReadOnlyList<ChoiceOption> UpscaleQualityOptions { get; } =
+    [
+        new(App.Text.Get("studio.upscaleOff"), "off"), new(App.Text.Get("studio.upscaleFast"), "fast"), new(App.Text.Get("studio.upscaleBalanced"), "balanced"),
+        new(App.Text.Get("studio.upscaleHigh"), "high"), new(App.Text.Get("studio.upscaleMax"), "max"),
+    ];
+
+    public IReadOnlyList<ChoiceOption> UpscaleContentOptions { get; } =
+    [
+        new(App.Text.Get("studio.contentRealistic"), "realistic"), new(App.Text.Get("studio.contentStylized"), "stylized"), new(App.Text.Get("studio.contentAnime"), "anime"),
+    ];
+
+    /// <summary>off (default: AI upscaling is never switched on by itself), fast, balanced, high, max.</summary>
+    public string UpscaleQuality
+    {
+        get;
+        set
+        {
+            field = EsrganAvailable ? value : "off";
+            RaiseMany(nameof(UpscaleQuality), nameof(AiStatus), nameof(Upscaling));
+            Replan();
+        }
+    } = "off";
+
+    public bool Upscaling => UpscaleQuality != "off";
+
+    public string UpscaleContent
+    {
+        get;
+        set
+        {
+            field = value;
+            Raise();
+            Replan();
+        }
+    } = "realistic";
 
     public string MotionBlurStatus => MotionBlur ? App.Text.Get("studio.blurFast") : BlendHighFps ? App.Text.Get("studio.blurBlend") : App.Text.Get("studio.blurOff");
 
@@ -410,6 +458,13 @@ public sealed class TikTokStudioViewModel : INotifyPropertyChanged, IDisposable
             Denoise = Denoise,
             MotionBlur = MotionBlur ? new Quality.Blur.MotionBlurOptions() : null,
             InterpolateTo = Interpolate60 ? new Rational(60, 1) : null,
+            Upscale = Upscaling
+                ? new Quality.Ai.UpscaleOptions
+                {
+                    Quality = UpscaleQuality switch { "fast" => Quality.Ai.UpscaleQuality.Fast, "high" => Quality.Ai.UpscaleQuality.HighQuality, "max" => Quality.Ai.UpscaleQuality.MaximumDetail, _ => Quality.Ai.UpscaleQuality.Balanced },
+                    Content = UpscaleContent switch { "anime" => Quality.Ai.UpscaleContent.Anime, "stylized" => Quality.Ai.UpscaleContent.Stylized, _ => Quality.Ai.UpscaleContent.Realistic },
+                }
+                : null,
             MethodsOverridePath = Path.Combine(Settings.SettingsStore.AppDataDir, "methods-update.json"),
         };
     }
@@ -429,6 +484,12 @@ public sealed class TikTokStudioViewModel : INotifyPropertyChanged, IDisposable
         {
             var req = BuildRequest(OutputPathFor());
             var catalog = MethodCatalog.WithOverride(req.MethodsOverridePath, out string? overrideProblem);
+            if (req.Upscale != null)
+            {
+                // Real-ESRGAN runs first; the plan shown is the export that follows (from the upscaled frames).
+                req = req with { Upscale = null, MethodId = catalog.Get(req.MethodId).Kind is MethodKind.Auto or MethodKind.Remux ? "safe60" : req.MethodId };
+                PlanWarnings.Add(App.Text.Get("studio.esrganNote"));
+            }
             if (req.InterpolateTo is { } to)
             {
                 // RIFE runs first; the plan shown is the export that follows it (from the interpolated frames).
@@ -439,6 +500,8 @@ public sealed class TikTokStudioViewModel : INotifyPropertyChanged, IDisposable
             }
             string? master = catalog.Get(req.MethodId).Kind == MethodKind.Master ? JobRunner.DefaultMasterPath(req.OutputPath) : null;
             var plan = Planner.Plan(req with { MasterOutputPath = master }, _report, _encoders, catalog, req.OutputPath, master);
+            if (Upscaling)
+                PlanLines.Add(App.Text.Get("studio.esrganLine"));
             if (Interpolate60)
                 PlanLines.Add(App.Text.Get("studio.rifeLine"));
             foreach (string l in plan.Explanation)

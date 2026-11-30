@@ -1,0 +1,204 @@
+name: Windows build (complete, tested)
+
+# Builds the whole Shinji for Windows with everything bundled, tests it on Windows, and produces the installer:
+#   1. windows-tools (Linux): ffmpeg.exe/ffprobe.exe and the AI workers (RIFE, Real-ESRGAN) built from pinned sources
+#      (tools/windows/*.sh), with the Real-ESRGAN models checked against their pinned SHA-256.
+#   2. build (Windows): Shinji published self-contained; libobs from OBS's own signed 32.2.2 release (SHA-256 pinned,
+#      every file checked as signed by OBS Project); the tools staged beside it; every bundled executable started on
+#      Windows; the Quality Engine's test suite run against the bundled FFmpeg, RIFE and Real-ESRGAN (real inference on a
+#      software Vulkan driver, the build machine has no graphics card); screenshots of the running app's pages; then the
+#      install wizard (Inno Setup + Velopack) and a portable zip.
+# Nothing is published: the files come out as this run's artifacts. Signing is release.yml's job (SignPath).
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  windows-tools:
+    uses: ./.github/workflows/windows-tools.yml
+
+  sqe-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Quality Engine tests (Linux)
+        run: dotnet test tests/Shinji.Quality.Tests -c Release --logger "console;verbosity=normal"
+
+  build:
+    needs: windows-tools
+    runs-on: windows-2025
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      OBS_ZIP: OBS-Studio-32.2.2-Windows-x64.zip
+      OBS_SHA256: 4d6e40e3ab155f56b30de517380566a206d74b63cdf5ad49aa596924768f97e1
+      # The captions engine as CaptionRuntime pins it, from the upstream release that hosts it (Shinji has none yet).
+      CAPTIONS_URL: https://github.com/BasilForge/Kairos/releases/download/captions-runtime-crispasr-0.8.55/kairos-captions-runtime-crispasr-0.8.55.zip
+      CAPTIONS_ZIP: shinji-captions-runtime-crispasr-0.8.55.zip
+      CAPTIONS_SHA256: bffb983c2547196c13cb273c9071786d73a55c5d2192af939799aebd3353f91f
+      # Test-only on the build machine (no graphics driver there): the Vulkan loader from conda-forge, pinned. Users get
+      # vulkan-1.dll from their graphics driver; it is never shipped.
+      VULKAN_LOADER_URL: https://conda.anaconda.org/conda-forge/win-64/libvulkan-loader-1.4.357.0-h477610d_2.conda
+      VULKAN_LOADER_SHA256: 4b094443126c5fc38d200eb0ea335b67e64d966d7aa737bb3141217a787b0c73
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/download-artifact@cc203385981b70ca67e1cc392babf9cc229d5806 # v4.1.9
+        with:
+          name: windows-tools
+          path: dist/windows-tools
+
+      - name: Tools
+        run: |
+          dotnet tool install -g vpk --version 1.2.161
+          "$env:USERPROFILE\.dotnet\tools" >> $env:GITHUB_PATH
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --version 6.7.3 -y --no-progress }
+
+      - name: App tests (Windows)
+        run: |
+          $env:SHINJI_TEST_SKIP = ./tools/ci/test-skip.ps1
+          dotnet build tests/Shinji.Tests -c Release --nologo
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet run --project tests/Shinji.Tests -c Release --no-build
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Downloads (each one checked)
+        run: |
+          function Get-Pinned([string]$url, [string]$file, [string]$sha) {
+            Invoke-WebRequest $url -OutFile $file
+            $got = (Get-FileHash $file -Algorithm SHA256).Hash
+            if ($got -ne $sha) { throw "${file}: SHA-256 $got, expected $sha" }
+          }
+          $obsZip = Join-Path $env:RUNNER_TEMP $env:OBS_ZIP
+          Get-Pinned "https://github.com/obsproject/obs-studio/releases/download/32.2.2/$env:OBS_ZIP" $obsZip $env:OBS_SHA256
+          Expand-Archive $obsZip (Join-Path $env:RUNNER_TEMP 'obs')
+          $obsDll = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'obs') -Recurse -Filter obs.dll | Where-Object { $_.Directory.Name -eq '64bit' } | Select-Object -First 1
+          "OBS_DIR=$($obsDll.Directory.Parent.Parent.FullName)" >> $env:GITHUB_ENV
+          New-Item -ItemType Directory -Force releases\captions-runtime, installer\redist | Out-Null
+          Get-Pinned $env:CAPTIONS_URL "releases\captions-runtime\$env:CAPTIONS_ZIP" $env:CAPTIONS_SHA256
+          # Microsoft's file changes with its updates: release.ps1 checks its signature, version and size instead.
+          Invoke-WebRequest https://aka.ms/vc14/vc_redist.x64.exe -OutFile installer\redist\vc_redist.x64.exe
+          # Test-only Vulkan: the loader (pinned) and Mesa's software driver (lavapipe), checked by GitHub's own digest.
+          $vk = Join-Path $env:RUNNER_TEMP 'vulkan'
+          New-Item -ItemType Directory -Force $vk | Out-Null
+          Get-Pinned $env:VULKAN_LOADER_URL "$vk\loader.conda" $env:VULKAN_LOADER_SHA256
+          Expand-Archive "$vk\loader.conda" "$vk\pkg" -Force   # .conda is a zip holding zstd tarballs
+          $tar = Get-ChildItem "$vk\pkg" -Filter 'pkg-*.tar.zst' | Select-Object -First 1
+          & tar --zstd -xf $tar.FullName -C $vk
+          $loader = Get-ChildItem $vk -Recurse -Filter vulkan-1.dll | Select-Object -First 1
+          if (-not $loader) { throw 'vulkan-1.dll not found in the loader package' }
+          $rel = Invoke-RestMethod https://api.github.com/repos/pal1000/mesa-dist-win/releases/latest -Headers @{ 'User-Agent' = 'shinji-ci' }
+          $asset = $rel.assets | Where-Object { $_.name -match 'release-msvc\.7z$' } | Select-Object -First 1
+          Invoke-WebRequest $asset.browser_download_url -OutFile "$vk\mesa.7z"
+          if ($asset.digest -and ("sha256:" + (Get-FileHash "$vk\mesa.7z" -Algorithm SHA256).Hash.ToLower()) -ne $asset.digest) { throw 'Mesa download does not match its digest' }
+          & 7z x "$vk\mesa.7z" "-o$vk\mesa" -y | Out-Null
+          $icd = Get-ChildItem "$vk\mesa\x64" -Filter 'lvp_icd*.json' | Select-Object -First 1
+          "VK_ICD_FILENAMES=$($icd.FullName)" >> $env:GITHUB_ENV
+          "SHINJI_TEST_VULKAN_DIR=$($loader.Directory.FullName)" >> $env:GITHUB_ENV
+          "Mesa $($rel.tag_name), Vulkan loader $($loader.FullName)" | Write-Output
+
+      - name: Build (stage, bundle check, installer)
+        run: |
+          # The test-only Vulkan loader on PATH for the bundle check's AI workers (not copied into the program).
+          $env:PATH = "$env:SHINJI_TEST_VULKAN_DIR;$env:PATH"
+          ./tools/release.ps1 -Obs $env:OBS_DIR -Tools dist\windows-tools
+
+      - name: Quality Engine tests on Windows, against the bundled tools
+        run: |
+          $version = ([xml](Get-Content src\Shinji\Shinji.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $stage = Resolve-Path "dist\stage-Shinji-$version"
+          $env:PATH = "$env:SHINJI_TEST_VULKAN_DIR;$env:PATH"
+          $env:SHINJI_FFMPEG_DIR = "$stage\ffmpeg"
+          $env:SHINJI_RIFE_EXE = "$stage\ai\rife\rife-ncnn-vulkan.exe"
+          $env:SHINJI_RIFE_MODELS = "$stage\ai\rife\models"
+          $env:SHINJI_REALESRGAN_EXE = "$stage\ai\realesrgan\realesrgan-ncnn-vulkan.exe"
+          $env:SHINJI_REALESRGAN_MODELS = "$stage\ai\realesrgan\models"
+          dotnet test tests/Shinji.Quality.Tests -c Release --logger "trx;LogFileName=sqe-windows.trx" --logger "console;verbosity=normal" --results-directory test-results
+          if ($LASTEXITCODE) { exit 1 }
+          # Every AI test must have run (none skipped) on this machine.
+          [xml]$trx = Get-Content test-results\sqe-windows.trx
+          $skipped = $trx.TestRun.ResultSummary.Counters.notExecuted
+          if ([int]$skipped -gt 0) { throw "$skipped tests were skipped: the bundled AI workers did not run" }
+
+      - name: Screenshots of the running app (development build, software rendering)
+        run: |
+          dotnet publish src\Shinji -c Release -r win-x64 --self-contained true -p:ShinjiDevTools=true -o dist\devtools --nologo -v quiet
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory -Force screenshots, "$env:RUNNER_TEMP\shinji-data" | Out-Null
+          $env:SHINJI_DATA = "$env:RUNNER_TEMP\shinji-data"
+          foreach ($lang in 'en', 'ar') {
+            foreach ($page in 'status', 'studio', 'clips', 'capture', 'general', 'quality') {
+              $png = Join-Path (Resolve-Path screenshots).Path "$page-$lang.png"
+              $p = Start-Process -FilePath dist\devtools\Shinji.exe -ArgumentList @('--render', $page, $png, $lang) -PassThru -Wait -NoNewWindow
+              if ($p.ExitCode -ne 0 -or -not (Test-Path $png)) { throw "--render $page $lang failed (exit $($p.ExitCode))" }
+            }
+          }
+
+      # The portable zip carries Microsoft's Visual C++ runtime beside the program (app-local, as Microsoft's redistributable
+      # licence allows), since no installer puts it on the PC; the install wizard installs Microsoft's own package instead.
+      - name: Portable zip
+        env:
+          VCRT_URL: https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.52.37029-hfcedb63_45.conda
+          VCRT_SHA256: fc56758530ae98573f0caf9a1270a4e2c77f3c53a2662bac5a6ccd0998f5c94b
+        run: |
+          $version = ([xml](Get-Content src\Shinji\Shinji.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $vc = Join-Path $env:RUNNER_TEMP 'vcrt'
+          New-Item -ItemType Directory -Force $vc | Out-Null
+          Invoke-WebRequest $env:VCRT_URL -OutFile "$vc\vc.conda"
+          if ((Get-FileHash "$vc\vc.conda" -Algorithm SHA256).Hash -ne $env:VCRT_SHA256) { throw 'VC++ runtime package does not match its pinned SHA-256' }
+          Expand-Archive "$vc\vc.conda" "$vc\pkg" -Force
+          $tar = Get-ChildItem "$vc\pkg" -Filter 'pkg-*.tar.zst' | Select-Object -First 1
+          & tar --zstd -xf $tar.FullName -C $vc
+          $portable = Join-Path $env:RUNNER_TEMP 'portable'
+          Copy-Item "dist\stage-Shinji-$version" $portable -Recurse
+          foreach ($dll in 'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'msvcp140_atomic_wait.dll', 'vcruntime140.dll', 'vcruntime140_1.dll', 'concrt140.dll') {
+            $src = Get-ChildItem $vc -Recurse -Filter $dll | Select-Object -First 1
+            if (-not $src) { throw "$dll missing from the VC++ runtime package" }
+            Copy-Item $src.FullName $portable -Force
+          }
+          # The portable copy must start on its own: the bundle check runs again on it.
+          ./tools/ci/check-bundle.ps1 -Stage $portable
+          if ($LASTEXITCODE) { exit 1 }
+          Compress-Archive "$portable\*" "releases\Shinji-$version-portable-win-x64.zip"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shinji-windows
+          path: |
+            releases/Shinji-Setup.exe
+            releases/*-portable-win-x64.zip
+            releases/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screenshots-and-test-results
+          path: |
+            screenshots/
+            test-results/

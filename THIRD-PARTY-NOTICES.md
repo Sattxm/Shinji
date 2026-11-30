@@ -130,11 +130,19 @@ The mark, wordmark, icons and installer pictures (`assets/branding`, `src/Shinji
 SVG paths with no font (the tagline in `shinji-wordmark.svg` names Inter, Segoe UI or a system sans-serif and embeds
 none). They are not derived from any franchise artwork or logo. See ASSET_MANIFEST.md.
 
-## Tools used by the Shinji Quality Engine
+## Tools bundled for the Shinji Quality Engine
 
-The Quality Engine runs **FFmpeg** and **FFprobe** as separate programs (`ffmpeg\ffmpeg.exe`, `ffmpeg\ffprobe.exe`).
-Release builds bundle a GPL build of FFmpeg (LGPL-2.1-or-later code compiled with GPL parts: x264, x265 and others);
-its exact version, source link and SHA-256 are recorded in DEPENDENCIES.md when the bundle is fetched by
-`tools/get-ffmpeg.ps1`, and its license texts ship in `licenses/FFmpeg/`. Planned AI runtimes (Real-ESRGAN-ncnn-vulkan,
-MIT; rife-ncnn-vulkan, MIT; ncnn, BSD-3-Clause) and their model files are listed in DEPENDENCIES.md with their own
-licenses before any of them ships.
+Built from source by `tools/windows/build-ffmpeg.sh` and `tools/windows/build-ai-workers.sh` (the corresponding-source
+recipe; every source URL and commit is in each folder's `BUILD-MANIFEST.txt` and in DEPENDENCIES.md):
+
+- `ffmpeg\ffmpeg.exe`, `ffmpeg\ffprobe.exe`: **FFmpeg** n9.1 configured with `--enable-gpl --enable-version3`, so the
+  executables are under the GNU GPL version 3 or later. Statically linked: **x264** (GPL-2.0-or-later), **x265**
+  (GPL-2.0-or-later), **SVT-AV1** (BSD-3-Clause-Clear with the Alliance for Open Media patent licence), **dav1d**
+  (BSD-2-Clause), **zimg** (WTFPL), **libvmaf** (BSD-2-Clause-Patent), **Opus** (BSD-3-Clause), **zlib** (zlib), **libvpl**
+  (MIT), with the **NVIDIA Video Codec SDK headers** and **AMD AMF headers** (MIT). Licence texts: `ffmpeg\licenses\`.
+- `ai\rife\rife-ncnn-vulkan.exe` with model `rife-v4.6`: **rife-ncnn-vulkan** (MIT, nihui) and the RIFE model (MIT, hzwer
+  et al.); `ai\realesrgan\realesrgan-ncnn-vulkan.exe` with Real-ESRGAN models: **Real-ESRGAN-ncnn-vulkan** (MIT) and the
+  **Real-ESRGAN** models (BSD-3-Clause, Xintao Wang); both built on **ncnn** (BSD-3-Clause, Tencent) with **glslang**
+  (BSD-3-Clause / Apache-2.0 parts) and **libwebp** (BSD-3-Clause). Licence texts: `ai\licenses\`.
+- The portable zip also carries Microsoft's **Visual C++ runtime** DLLs (Microsoft Visual C++ 2015-2022 Redistributable
+  licence, app-local deployment); the install wizard installs Microsoft's own package instead.

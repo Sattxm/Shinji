@@ -1263,5 +1263,20 @@
   "studio.interpolate": "استيفاء الإطارات بالذكاء الاصطناعي إلى 60 (RIFE)",
   "studio.alreadyFps": "هذا المقطع فيه 60 إطارًا أو أكثر؛ تبقى حركته الحقيقية كما هي.",
   "studio.rifeNote": "يعمل الاستيفاء على كرت الشاشة أولًا وقد يستغرق وقتًا؛ وتُفحص النتيجة مثل أي تصدير.",
-  "studio.rifeLine": "ينشئ استيفاء RIFE v4.6 إطارات وسيطة حقيقية للوصول إلى 60 إطارًا؛ وتبقى الإطارات عند القطع إطارات حقيقية."
+  "studio.rifeLine": "ينشئ استيفاء RIFE v4.6 إطارات وسيطة حقيقية للوصول إلى 60 إطارًا؛ وتبقى الإطارات عند القطع إطارات حقيقية.",
+  "studio.aiEsrganReady": "التكبير Real-ESRGAN متاح",
+  "studio.aiEsrganOn": "التكبير Real-ESRGAN مفعّل",
+  "studio.upscale": "تكبير بالذكاء الاصطناعي (Real-ESRGAN)",
+  "studio.upscaleContent": "نوع المحتوى",
+  "studio.upscaleOff": "متوقف",
+  "studio.upscaleFast": "سريع",
+  "studio.upscaleBalanced": "متوازن",
+  "studio.upscaleHigh": "جودة عالية",
+  "studio.upscaleMax": "أقصى تفاصيل (أبطأ بكثير)",
+  "studio.contentRealistic": "ألعاب ومشاهد واقعية",
+  "studio.contentStylized": "ألعاب بأسلوب فني",
+  "studio.contentAnime": "أنمي ورسوم",
+  "studio.upscaleHint": "التكبير بالذكاء الاصطناعي يضيف تفاصيل مقنعة؛ ولا يبدو أفضل دائمًا. قارن قبل النشر.",
+  "studio.esrganNote": "يعمل التكبير على كرت الشاشة أولًا وقد يستغرق وقتًا طويلًا؛ وتُفحص النتيجة مثل أي تصدير.",
+  "studio.esrganLine": "يستعيد تكبير Real-ESRGAN التفاصيل أولًا؛ ثم تُصغَّر النتيجة الأكبر إلى الإطار (Supersampling)."
 }
