@@ -75,6 +75,25 @@ float output). Fixed in `FilterGraph.ColorToBt709` by normalising to `yuv420p`; 
 60 fps clip: 12 of 12 checks passed (structure, fast start, H.264 High@4.2, 1080×1920, yuv420p, BT.709, 60 fps measured,
 CFR, AAC-LC 48 kHz stereo, duration 6 s, clean decode). Wall time 11.9 s on 4 vCPU (x264 `slow`).
 
+## Final verification, build 13 (published as test-build-13), 2026-11-30
+
+`tools/ci/verify-install.ps1` on GitHub's Windows Server 2025 machine (4 cores, no graphics card), on the published files:
+
+- Installer: **38 of 38 checks passed**. Silent install; files, shortcut, Apps & features entry; bundled tools start;
+  engine keeps the instant replay while a full-screen app (the test window) is in front; replay clip 20 s, recording
+  6 s, screenshot: each decodes, shows the moving screen, sound and picture in sync (within 0.06 s); engine answers in
+  0.2 s; closing ends every process; a double-click opens the window; all 13 side-bar pages open with the window
+  responding (screenshots in the run's results); closing the window keeps the recorder in the tray; uninstall removes
+  program, shortcut and entry; installing again records.
+- Portable zip: **26 of 26 checks passed** (the same, without install/uninstall; Visual C++ runtime app-local).
+- Usage on that machine (software rendering, CPU encoder x264, 1024x768): idle with the replay 23-28% of the machine,
+  ~230 MB; recording 23-27%, ~250 MB; window open ~1% CPU, ~320 MB. Not representative of a PC with a graphics card,
+  where libobs renders and encodes on the GPU.
+- Engine tests 94 of 99 (RIFE x2 and Real-ESRGAN fail on the software Vulkan driver; HDR 10-bit detection; benchmark
+  reference), app tests 1137 of 1144.
+- By design, Shinji keeps its instant replay only while a game (full-screen app) is in front and otherwise shows
+  "Waiting for a game" (build 12 found this when the test window was gone).
+
 ## Windows (GitHub Actions, windows-2025, no graphics card), build 9, 2026-11-30
 
 Run by `.github/workflows/windows-build.yml` on the packages that are published (Releases page, `test-build-9`).
