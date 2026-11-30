@@ -354,6 +354,10 @@ if (-not $Portable) {
     $exeAgain = Join-Path $InstallDir 'current\Shinji.exe'
     $ok = $again.ExitCode -eq 0 -and (Test-Path $exeAgain)
     if ($ok) {
+        # A game in front again (the full-screen test window): Shinji keeps its instant replay while a game runs and
+        # otherwise waits for one ("Waiting for a game"), as build 12 showed once the window was gone.
+        $screenAgain = Start-Process pwsh -ArgumentList '-NoProfile', '-NonInteractive', '-File', "`"$screenScript`"" -PassThru
+        Start-Sleep 4
         $second = Start-Process -FilePath $exeAgain -ArgumentList '--background' -PassThru
         $status = WaitFor { param($s) $s.engine.bufferActive } 180
         $ok = [bool]$status.engine.bufferActive
@@ -368,6 +372,7 @@ if (-not $Portable) {
         }
         $null = Send 'exit'
         $null = Gone 30
+        Stop-Process -Id $screenAgain.Id -Force -ErrorAction SilentlyContinue
     }
     Check 'installing again works and records' $ok ("wizard exit $($again.ExitCode); engine buffering: $([bool]$status.engine.bufferActive)")
 }
