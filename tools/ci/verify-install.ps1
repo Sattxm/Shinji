@@ -338,7 +338,11 @@ if (-not $Portable) {
     $updateExe = Join-Path $InstallDir 'Update.exe'
     if (Test-Path $updateExe) {
         $u = Run $updateExe @('--uninstall', '--silent') 180
-        Start-Sleep 3
+        # Velopack finishes removing the folder (its own Update.exe last) after the command returns: wait until it is
+        # gone, as a person would before installing again.
+        $until = (Get-Date).AddSeconds(90)
+        while ((Test-Path $InstallDir) -and (Get-Date) -lt $until) { Start-Sleep 2 }
+        Note "install folder after uninstall: $(if (Test-Path $InstallDir) { 'still there: ' + ((Get-ChildItem $InstallDir -Recurse -ErrorAction SilentlyContinue | Select-Object -First 8 | ForEach-Object Name) -join ', ') } else { 'removed' })"
         $left = Test-Path (Join-Path $InstallDir 'current\Shinji.exe')
         $entryLeft = [bool](Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Shinji' -ErrorAction SilentlyContinue)
         $shortcutLeft = [bool](Get-ChildItem (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs') -Recurse -Filter 'Shinji*.lnk' -ErrorAction SilentlyContinue)
@@ -350,9 +354,18 @@ if (-not $Portable) {
     $exeAgain = Join-Path $InstallDir 'current\Shinji.exe'
     $ok = $again.ExitCode -eq 0 -and (Test-Path $exeAgain)
     if ($ok) {
-        $null = Start-Process -FilePath $exeAgain -ArgumentList '--background' -PassThru
+        $second = Start-Process -FilePath $exeAgain -ArgumentList '--background' -PassThru
         $status = WaitFor { param($s) $s.engine.bufferActive } 180
         $ok = [bool]$status.engine.bufferActive
+        if (-not $ok) {
+            # What happened, for the report: the engine process, its log, Shinji's setup log, Velopack's logs.
+            Note "engine process after the second install: $(if ($second.HasExited) { "exited with $($second.ExitCode)" } else { 'running' }); status: $($status | ConvertTo-Json -Compress -Depth 3)"
+            $diag = Join-Path $Out 'reinstall-diagnostics'
+            New-Item -ItemType Directory -Force $diag | Out-Null
+            foreach ($f in @((Join-Path $env:APPDATA 'Shinji\logs'), (Join-Path $env:TEMP 'Shinji-setup-app.log')) + @(Get-ChildItem $env:TEMP, $InstallDir -Filter '*velopack*' -Recurse -ErrorAction SilentlyContinue | ForEach-Object FullName)) {
+                if (Test-Path $f) { Copy-Item $f $diag -Recurse -Force -ErrorAction SilentlyContinue }
+            }
+        }
         $null = Send 'exit'
         $null = Gone 30
     }
